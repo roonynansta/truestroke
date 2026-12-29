@@ -32,6 +32,16 @@ Areas much thicker than the drawing's usual line become filled shapes. The rest 
 
 **Pens** (`extract/colors.ts`). Strokes are grouped by the light their ink takes away, whatever the pressure, so one pen gives one colour. A line that runs from one pen into another is cut there. Phones store colour coarsely and turn a thin red line into a grey core with a pink glow, so the colour is gathered over the glow. Black and grey pens get the artist's own dark colour, and pale strokes are pale through their opacity.
 
+### Light on dark, and logos (`extract/artwork.ts`)
+
+A picture is looked at once when it is imported, before anything is traced.
+
+**Light on dark.** Chalk on a board is ink on paper in the negative, so the scan and the lines are worked out on the negative and turned back, colours included. Whether that applies is judged by which side of their surroundings the fine marks lie on. _The drawing is_ in the Scan and Lines steps shows the answer and changes it.
+
+**Logos and flat art.** One even ground without any paper grain, a few even colours and mostly wide areas mean clean artwork. It is not thinned to lines. Every area becomes a filled shape in its own colour. A pixel on an edge is a blend of the two colours that meet there, and its share of each puts the edge where it was drawn, to a fraction of a pixel. Corners that the pixel grid rounded off are put back where their two sides meet, and sides that are straight to within a pixel become straight. Shapes that touch reach a little way under each other, so no hairline shows between them.
+
+**When it cannot be right.** If more than 45% of the page would become ink, nothing is traced. The Lines step says so and offers the likely fixes, or tracing it anyway.
+
 ### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/bezier.ts`)
 
 This is the part that must not redraw your art.
@@ -49,6 +59,8 @@ _Correction strength_ 0 keeps the traced line, apart from pixel stair-steps.
 Two loose ends are joined when they are near, point at each other, have similar thickness and, most telling, when faint ink lies between them. Every candidate has a score, and _Readiness to join_ sets how high it must be. Breaks wider than _Widest gap_ always stay open.
 
 ## Measurements
+
+On invented logos in one to three colours, the traced shapes cover the same area as the original to 99.6% or better from a clean file and 98.0% or better from a JPEG at quality 80 (`tests/integration/artwork.test.ts` holds them to 99.3% and 97.5%). Tips that fade out below half a pixel end slightly early, and colour gradients are cut into a few flat steps. Chalk on a dark board, in two simulated phone photos, reaches an F1 above 99.
 
 Measured with `npm run bench` on the test drawings in `scripts/lib/drawings.ts`, where the true lines are known. **These drawings are computer-made.** Good results on them do not prove that every real photo works.
 

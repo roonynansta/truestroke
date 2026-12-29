@@ -27,3 +27,4 @@ export * from './image/ink';
 export * from './extract/evidence';
 export * from './extract/surroundings';
 export * from './extract/rules';
+export * from './extract/artwork';

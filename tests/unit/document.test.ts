@@ -289,6 +289,7 @@ const project = (): TrueStrokeDocument => {
       originalName: 'cat.jpg',
       originalWidth: 200,
       originalHeight: 100,
+      ground: '#101828',
       straightAsset: null,
       preparedAsset: null,
       geometry: { ...DEFAULT_GEOMETRY, turns: 1 },

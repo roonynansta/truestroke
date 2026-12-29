@@ -9,6 +9,7 @@ import { findGaps } from '../stroke/gaps';
 import { pixelUnit, traceLine } from '../stroke/refine';
 import type { VectorObject } from '../vector/object';
 import { createObject } from '../vector/object';
+import { negative, negativeColor, traceArtwork } from './artwork';
 import { colorByInk, gather, splitByPen } from './colors';
 import { groupLoops, traceContours } from './contours';
 import type { LineEvidence } from './evidence';
@@ -22,7 +23,7 @@ import { findSurroundings } from './surroundings';
 import type { RawPath, TraceStats } from './trace';
 import { sample, traceSkeleton } from './trace';
 
-export type ExtractMode = 'pencil' | 'ink' | 'technical' | 'fine' | 'rough' | 'custom';
+export type ExtractMode = 'pencil' | 'ink' | 'technical' | 'fine' | 'rough' | 'logo' | 'custom';
 export type ExtractStrategy = 'centerline' | 'outline';
 
 export interface ExtractParams {
@@ -57,9 +58,11 @@ export interface ExtractParams {
   pageOnly: boolean;
   /** Inks to leave out, as the colours listed in `ExtractStats.inks`. */
   skipInks: string[];
+  /** Traces even when most of the page would become ink, which is normally a sign of wrong settings. */
+  dense: boolean;
 }
 
-type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color' | 'colors' | 'printed' | 'pageOnly' | 'skipInks'>;
+type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color' | 'colors' | 'printed' | 'pageOnly' | 'skipInks' | 'dense'>;
 
 /** Tuned against the drawings in tests/fixtures; see docs/ENGINE.md for the measurements. */
 export const EXTRACT_MODES: Record<Exclude<ExtractMode, 'custom'>, ModeSettings> = {
@@ -68,6 +71,8 @@ export const EXTRACT_MODES: Record<Exclude<ExtractMode, 'custom'>, ModeSettings>
   technical: { sensitivity: 50, faint: 55, blend: 25, specks: 45, minLength: 35, spurs: 65, joinCrossings: true, solidAreas: true, keepTone: false },
   fine: { sensitivity: 64, faint: 70, blend: 8, specks: 18, minLength: 10, spurs: 35, joinCrossings: true, solidAreas: true, keepTone: true },
   rough: { sensitivity: 48, faint: 50, blend: 85, specks: 60, minLength: 50, spurs: 80, joinCrossings: true, solidAreas: false, keepTone: true },
+  // Traced by its own method, which only looks at `specks`; the rest is what line tracing would start from.
+  logo: { sensitivity: 45, faint: 45, blend: 0, specks: 22, minLength: 15, spurs: 50, joinCrossings: true, solidAreas: true, keepTone: false },
 };
 
 export const DEFAULT_EXTRACT: ExtractParams = {
@@ -78,6 +83,7 @@ export const DEFAULT_EXTRACT: ExtractParams = {
   printed: 'auto',
   pageOnly: true,
   skipInks: [],
+  dense: false,
   ...EXTRACT_MODES.pencil,
 };
 
@@ -91,7 +97,12 @@ export interface ExtractStats extends TraceStats {
   printedLines: number;
   /** Pens found in the drawing, most used first. */
   inks: { color: string; strokes: number; skipped: boolean }[];
+  /** Per cent of the page that would have become ink, when that was too much to be a drawing; otherwise 0. */
+  flooded: number;
 }
+
+/** Drawings leave most of the page empty. The densest test drawing covers a quarter of it. */
+const TOO_MUCH = 0.45;
 
 export interface Extraction {
   width: number;
@@ -99,6 +110,8 @@ export interface Extraction {
   objects: VectorObject[];
   gaps: GapCandidate[];
   stats: ExtractStats;
+  /** Colour the art sits on, where the tracing found it. */
+  ground?: string;
 }
 
 /** Strength of the marks at every pixel relative to the paper around it: 0 is paper, 255 is black. */
@@ -118,8 +131,59 @@ export function chooseThresholds(ink: Gray, lines: LineEvidence, p: ExtractParam
   return { high, low, lineHigh, lineLow: lines.base + step * lerp(0.95, 0.3, p.faint / 100) };
 }
 
-/** Extracts the artist's lines from a prepared scan. */
-export function extractDrawing(scan: Raster, p: ExtractParams, progress: ProgressFn = noProgress): Extraction {
+/**
+ * Extracts the artist's lines from a prepared scan. `lightOnDark` is for chalk, white pencil and other
+ * art that is lighter than what it is drawn on.
+ */
+export function extractDrawing(scan: Raster, p: ExtractParams, progress: ProgressFn = noProgress, lightOnDark = false): Extraction {
+  if (p.mode === 'logo') return extractArtwork(scan, p, progress);
+  if (!lightOnDark) return extractLinesOnPaper(scan, p, progress);
+  // Light marks on a dark ground are dark marks on paper in the negative, colours included.
+  const out = extractLinesOnPaper(
+    negative(scan),
+    { ...p, color: LIGHT_AS_DARK, skipInks: p.skipInks.map((c) => (c === LIGHT ? LIGHT_AS_DARK : negativeColor(c))) },
+    progress,
+  );
+  const back = (c: string) => (c === LIGHT_AS_DARK ? LIGHT : negativeColor(c));
+  return {
+    ...out,
+    objects: out.objects.map((o) => ({ ...o, color: back(o.color) })),
+    stats: { ...out.stats, inks: out.stats.inks.map((k) => ({ ...k, color: back(k.color) })) },
+  };
+}
+/** Chalk and white pencil. */
+const LIGHT = '#ffffff';
+const LIGHT_AS_DARK = '#000000';
+
+function extractArtwork(scan: Raster, p: ExtractParams, progress: ProgressFn): Extraction {
+  const { width: w, height: h } = scan,
+    unit = pixelUnit(w, h),
+    minArea = Math.round(lerp(4, 300, Math.pow(p.specks / 100, 2)) * unit * unit) + 3;
+  const art = traceArtwork(scan, { minArea, skip: p.skipInks, color: p.colors === 'one' ? p.color : null }, progress);
+  progress('Lines extracted', 1);
+  return {
+    width: w,
+    height: h,
+    objects: art.objects,
+    ground: art.ground,
+    gaps: [],
+    stats: {
+      strokes: 0,
+      shapes: art.objects.length,
+      specksRemoved: art.specks,
+      threshold: 0,
+      medianWidth: 0,
+      endpoints: 0,
+      junctions: 0,
+      prunedSpurs: 0,
+      printedLines: 0,
+      inks: art.colors.map((c) => ({ color: c.color, strokes: c.shapes, skipped: c.skipped })),
+      flooded: 0,
+    },
+  };
+}
+
+function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressFn): Extraction {
   const { width: w, height: h } = scan;
   const unit = pixelUnit(w, h);
   progress('Separating ink from paper', 0.05);
@@ -170,7 +234,10 @@ export function extractDrawing(scan: Raster, p: ExtractParams, progress: Progres
     prunedSpurs: 0,
     printedLines: printed?.lines.length ?? 0,
     inks: [],
+    flooded: 0,
   };
+  const inked = mask.reduce((n, v) => n + v, 0) / Math.max(1, off ? off.reduce((n, v) => n + (v ? 0 : 1), 0) : w * h);
+  if (inked > TOO_MUCH && !p.dense) return { width: w, height: h, objects: [], gaps: [], stats: { ...stats, flooded: Math.round(inked * 100) } };
   let objects: VectorObject[] = [];
   let gaps: GapCandidate[] = [];
 

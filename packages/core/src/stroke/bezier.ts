@@ -176,7 +176,8 @@ export function fitPath(s: Samples, breaks: number[], tolerance: number, widthTo
       const ta = tangent(a, lo, hi),
         tb = tangent(b, lo, hi),
         tm = tangent(mid, lo, hi);
-      if (b - a > 3) {
+      // A loop with one corner or none has no direction to start from until it is halved.
+      if (b - a > 3 && cuts.length < 2) {
         fit(a, mid, ta, tm, lo, hi, 0);
         fit(mid, b, tm, tb, lo, hi, 0);
       } else fit(a, b, ta, tb, lo, hi, 0);

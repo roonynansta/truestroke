@@ -360,7 +360,7 @@ function Status() {
       {stage !== 'scan' && (
         <span>
           {refined
-            ? `${refined.length} lines, ${countNodes(refined)} points`
+            ? `${refined.length} ${doc.scan?.extract.mode === 'logo' ? 'shapes' : 'lines'}, ${countNodes(refined)} points`
             : selection.size
               ? `${selection.size} selected`
               : `${count} ${count === 1 ? 'stroke' : 'strokes'}`}

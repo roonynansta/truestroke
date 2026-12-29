@@ -1,5 +1,5 @@
 import type { Layer, Path, RasterLayer, Raster, Rect, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { averageWidth, hasVariableWidth, objectBounds as boundsOf, segmentCount, strokeOutline } from '@truestroke/core';
+import { averageWidth, fromHex, hasVariableWidth, paperOf, objectBounds as boundsOf, segmentCount, strokeOutline } from '@truestroke/core';
 import { assetBitmap, loadBitmap } from '../state/assets';
 
 export type Ctx = CanvasRenderingContext2D;
@@ -62,7 +62,7 @@ export function drawObject(ctx: Ctx, o: VectorObject, alpha = 1, color?: string)
 const composed = new WeakMap<RasterLayer, { canvas: HTMLCanvasElement; base: ImageBitmap | null }>();
 
 /** The layer's image with its paint and eraser marks, or null while the image loads. */
-export function layerImage(l: RasterLayer, width: number, height: number): CanvasImageSource | null {
+export function layerImage(l: RasterLayer, width: number, height: number, paper = '#ffffff'): CanvasImageSource | null {
   const base = l.asset ? assetBitmap(l.asset) : null;
   if (l.asset && !base) return null;
   if (!l.marks.length) return base;
@@ -76,15 +76,21 @@ export function layerImage(l: RasterLayer, width: number, height: number): Canva
   for (const m of l.marks) {
     // On the scan, rubbing out means "blank paper"; on a paint layer it means see-through.
     ctx.globalCompositeOperation = m.erase && l.role !== 'prepared' ? 'destination-out' : 'source-over';
-    drawObject(ctx, m, 1, m.erase ? '#ffffff' : undefined);
+    drawObject(ctx, m, 1, m.erase ? paper : undefined);
   }
   composed.set(l, { canvas, base });
   return canvas;
 }
 
-export function drawLayer(ctx: Ctx, l: Layer, d: { width: number; height: number }, live?: ReadonlyMap<string, VectorObject> | null, clip?: Rect): void {
+export function drawLayer(
+  ctx: Ctx,
+  l: Layer,
+  d: { width: number; height: number; scan?: TrueStrokeDocument['scan'] },
+  live?: ReadonlyMap<string, VectorObject> | null,
+  clip?: Rect,
+): void {
   if (l.type === 'raster') {
-    const img = layerImage(l, d.width, d.height);
+    const img = layerImage(l, d.width, d.height, d.scan ? paperOf(d.scan) : undefined);
     if (img) {
       ctx.globalAlpha = l.opacity;
       ctx.drawImage(img, 0, 0, d.width, d.height);
@@ -140,16 +146,17 @@ export async function composeScan(d: TrueStrokeDocument, l: RasterLayer): Promis
   canvas.width = d.width;
   canvas.height = d.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(layerImage(l, d.width, d.height)!, 0, 0);
+  ctx.drawImage(layerImage(l, d.width, d.height, paperOf(d.scan!))!, 0, 0);
   return ctx.getImageData(0, 0, d.width, d.height) as Raster;
 }
 
-const tints = new WeakMap<ImageBitmap, HTMLCanvasElement>();
+const tints = new WeakMap<ImageBitmap, { paper: string; canvas: HTMLCanvasElement }>();
 /** The drawing in non-photo blue on clear ground, like the pencil under an animator's inks. */
-export function blueprint(bitmap: ImageBitmap): HTMLCanvasElement {
-  let c = tints.get(bitmap);
-  if (c) return c;
-  c = document.createElement('canvas');
+export function blueprint(bitmap: ImageBitmap, paper: string): HTMLCanvasElement {
+  const hit = tints.get(bitmap);
+  if (hit?.paper === paper) return hit.canvas;
+  const [r, g, b] = fromHex(paper),
+    c = document.createElement('canvas');
   const k = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
   c.width = Math.round(bitmap.width * k);
   c.height = Math.round(bitmap.height * k);
@@ -158,13 +165,13 @@ export function blueprint(bitmap: ImageBitmap): HTMLCanvasElement {
   const img = ctx.getImageData(0, 0, c.width, c.height),
     p = img.data;
   for (let i = 0; i < p.length; i += 4) {
-    const ink = 255 - (p[i]! * 77 + p[i + 1]! * 150 + p[i + 2]! * 29) / 256;
+    const ink = Math.abs((r - p[i]!) * 77 + (g - p[i + 1]!) * 150 + (b - p[i + 2]!) * 29) / 256;
     p[i] = 58;
     p[i + 1] = 158;
     p[i + 2] = 206;
     p[i + 3] = Math.min(255, Math.max(0, ink - 12) * 1.9);
   }
   ctx.putImageData(img, 0, 0);
-  tints.set(bitmap, c);
+  tints.set(bitmap, { paper, canvas: c });
   return c;
 }

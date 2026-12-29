@@ -3,6 +3,7 @@ import { noProgress } from '../types';
 import { clamp, lerp } from '../math';
 import { estimateBackground, forEachBackground } from './background';
 import { plane } from './ink';
+import { negative } from '../extract/artwork';
 import { guidedFilter, despeckle, percentile, rotateQuarter } from './ops';
 import { fullQuad, quadOutputSize, warpQuad } from './perspective';
 
@@ -28,6 +29,7 @@ export interface ToneParams {
   /** 0..100: protects faint marks from the four controls above. */ detail: number;
   /** 0..100: neutralises yellow or blue paper. */ whiteBalance: number;
   /** 0..100: extra white-point push; 0 is off. */ threshold: number;
+  /** The art is lighter than what it is drawn on: chalk on a board, white pencil on black paper. */
   invert: boolean;
   grayscale: boolean;
 }
@@ -94,6 +96,8 @@ export function straightenScan(photo: Raster, geo: ScanGeometry, maxSide: number
  * yellow paper and shadows go, and coloured ink keeps its full contrast.
  */
 export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = noProgress): Raster {
+  // A dark board is bright paper in the negative, so everything below works on that and turns back at the end.
+  if (p.invert) return negative(correctTone(negative(page), { ...p, invert: false, brightness: -p.brightness, exposure: -p.exposure }, progress));
   const { width: w, height: h } = page;
   const n = w * h;
   const shadow = p.shadows / 100,
@@ -113,7 +117,8 @@ export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = 
       lerp(bg.paper, 250 * lerp(bg.paper / brightest, 1, p.whiteBalance / 100), even) *
       (even ? 1 : lerp(1, brightest / Math.max(1, bg.paper), p.whiteBalance / 100));
     forEachBackground(bg, w, h, (i, b) => {
-      const light = Math.max(24, lerp(bg.paper, b, shadow));
+      // With both paper controls off the picture passes through, however dark it is.
+      const light = even ? Math.max(24, lerp(bg.paper, b, shadow)) : bg.paper || 1;
       tone[i] = Math.min(255, (gray.data[i]! / light) * level);
     });
     progress('Evening out the light', 0.2 + k * 0.2);
@@ -140,7 +145,7 @@ export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = 
   const curve = new Float32Array(256);
   for (let v = 0; v < 256; v++) {
     const t = (v * gain - 128) * c + 128 + p.brightness;
-    curve[v] = clamp(p.invert ? 255 - t : t, 0, 255);
+    curve[v] = clamp(t, 0, 255);
   }
 
   const out = new Uint8ClampedArray(n * 4);
@@ -148,7 +153,7 @@ export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = 
     const x = curve[r[i]! | 0]!,
       y = curve[g[i]! | 0]!,
       z = curve[b[i]! | 0]!;
-    if (p.grayscale || p.invert) out[o] = out[o + 1] = out[o + 2] = (x * 77 + y * 150 + z * 29) / 256;
+    if (p.grayscale) out[o] = out[o + 1] = out[o + 2] = (x * 77 + y * 150 + z * 29) / 256;
     else {
       out[o] = x;
       out[o + 1] = y;

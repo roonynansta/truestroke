@@ -953,9 +953,10 @@ button.save-state:hover {
   background: var(--hover);
 }
 .same-color i {
-  width: 22px;
-  height: 4px;
-  border-radius: 2px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
 }
 .same-color small {
   margin-left: auto;
@@ -983,9 +984,10 @@ button.save-state:hover {
   accent-color: var(--accent);
 }
 .inks i {
-  width: 22px;
-  height: 4px;
-  border-radius: 2px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
 }
 .inks small {
   margin-left: auto;
@@ -1011,4 +1013,21 @@ button.save-state:hover {
     width: 32px;
     height: 32px;
   }
+}
+
+.warning {
+  display: grid;
+  gap: var(--s2);
+  padding: 12px 14px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--raised, var(--hover));
+}
+.warning b {
+  font-weight: 580;
+}
+.warning p {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: 1.5;
 }

@@ -610,6 +610,45 @@ describe('photo workflow', () => {
     });
     await waitFor(() => expect(useApp.getState().toasts.some((t) => t.text.includes('Undo brings them back'))).toBe(true), { timeout: 20_000 });
   }, 60_000);
+  it('sees that a picture is a white logo on black, traces it as shapes, and explains a wrong setting', async () => {
+    const { emblem } = await import('../../scripts/lib/logos');
+    const { encodePng } = await import('../../scripts/lib/png');
+    render(<App />);
+    await drop(new File([new Uint8Array(encodePng(emblem(800, '#000000', { main: '#ffffff' })))], 'emblem.png', { type: 'image/png' }));
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    expect(useApp.getState().toasts.some((t) => t.text.includes('looks like a logo'))).toBe(true);
+    expect(doc().background).toBe('#000000');
+    await press('Find the lines');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('lines'), { timeout: 20_000 });
+    const found = () => objectsOfRole(doc(), 'extracted');
+    expect(screen.getByLabelText<HTMLInputElement>(/Logo or flat art/).checked).toBe(true);
+    expect(found()).toHaveLength(5);
+    expect(found().every((o) => o.kind === 'shape' && o.color === '#ffffff')).toBe(true);
+    await frame();
+    shot('8-logo-lines');
+    // The wrong kind and the wrong ground: nothing is drawn, and the way out is offered.
+    act(() => {
+      fireEvent.click(screen.getByLabelText(/Pencil sketch/));
+    });
+    await waitFor(() => expect(doc().scan!.extractKey).toContain('"pencil"'), { timeout: 20_000 });
+    expect(doc().scan!.stats!.flooded).toBe(0);
+    act(() => {
+      fireEvent.click(screen.getByLabelText('Dark on light'));
+    });
+    await waitFor(() => expect(doc().scan!.stats!.flooded).toBeGreaterThan(45), { timeout: 20_000 });
+    expect(found()).toHaveLength(0);
+    expect(screen.getByText(/of the page into ink/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refine these lines' }).disabled).toBe(true);
+    await press('It is a logo or flat art');
+    await waitFor(() => expect(found()).toHaveLength(5), { timeout: 20_000 });
+    expect(doc().background).toBe('#000000');
+    await press('Refine these shapes');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+    await waitFor(() => expect(objectsOfRole(doc(), 'refined')).toHaveLength(5));
+    await frame();
+    shot('9-logo-refined');
+    expect(await saveProject()).toBe(true);
+  }, 60_000);
   it('opens a scan saved by an earlier version, without the newer settings', async () => {
     render(<App />);
     await drop(sample('leafy-sprig'));

@@ -1,4 +1,5 @@
 import type {
+  ArtLook,
   ExtractParams,
   Extraction,
   GapCandidate,
@@ -21,7 +22,7 @@ export interface Jobs {
   /** Decodes an upload and keeps it under `key` for later jobs. */
   open: {
     in: { key: string; blob: Blob; maxPixels: number };
-    out: { width: number; height: number; fullWidth: number; fullHeight: number; paper: PaperDetection | null };
+    out: { width: number; height: number; fullWidth: number; fullHeight: number; paper: PaperDetection | null; art: ArtLook };
   };
   /** Fast, reduced preview for slider movement. */
   preview: { in: { key: string; geometry: ScanGeometry; tone: ToneParams; maxSide: number }; out: { bitmap: ImageBitmap } };
@@ -29,7 +30,7 @@ export interface Jobs {
     in: { key: string; geometry: ScanGeometry; tone: ToneParams; maxSide: number };
     out: { prepared: EncodedImage; straight: EncodedImage; width: number; height: number };
   };
-  extract: { in: { scan: Blob | Raster; params: ExtractParams }; out: Extraction };
+  extract: { in: { scan: Blob | Raster; params: ExtractParams; lightOnDark: boolean }; out: Extraction };
   refine: { in: { extracted: VectorObject[]; gaps: GapCandidate[]; params: RefineParams; unit: number; previous: VectorObject[] | null }; out: Refinement };
 }
 

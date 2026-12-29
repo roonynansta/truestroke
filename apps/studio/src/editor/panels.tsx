@@ -21,7 +21,6 @@ import {
   averageWidth,
   countNodes,
   DEFAULT_TONE,
-  EXTRACT_MODES,
   NEUTRAL_TONE,
   pixelUnit,
   refineDefaultsFor,
@@ -50,7 +49,20 @@ import {
   useDoc,
   useEditor,
 } from '../state/editor';
-import { cleanScan, extractLines, goTo, refineSelection, restoreSelection, setExtract, setGeometry, setRefine, setTone } from '../state/workflow';
+import {
+  cleanScan,
+  extractLines,
+  goTo,
+  refineFor,
+  refineSelection,
+  restoreSelection,
+  setExtract,
+  setGeometry,
+  setLightOnDark,
+  setMode,
+  setRefine,
+  setTone,
+} from '../state/workflow';
 import { addPoints, removePoints, toggleCorner } from '../canvas/controller';
 import { selectionBox } from '../canvas/render';
 import { IconButton, Section, Segments, Slider, Switch } from '../ui/kit';
@@ -77,7 +89,7 @@ export function ScanPanel() {
   const view = useEditor((s) => s.view.scanView);
   const { tone, geometry } = scan;
   const tones = (key: keyof ToneParams) => ({ value: tone[key] as number, onChange: (v: number) => setTone({ [key]: v }), onEnd: endMerge });
-  const preset = TONE_PRESETS.find((p) => (Object.keys(p.tone) as (keyof ToneParams)[]).every((k) => p.tone[k] === tone[k]));
+  const preset = TONE_PRESETS.find((p) => (Object.keys(p.tone) as (keyof ToneParams)[]).every((k) => k === 'invert' || p.tone[k] === tone[k]));
   const find = async () => {
     const blob = assetBlob(scan.originalAsset),
       d = currentDoc();
@@ -142,6 +154,7 @@ export function ScanPanel() {
             Turn right
           </button>
         </div>
+        <GroundChoice light={tone.invert} />
         <Slider
           label="Straighten"
           value={geometry.straighten}
@@ -165,7 +178,7 @@ export function ScanPanel() {
             onChange={(e) => {
               const p = TONE_PRESETS.find((q) => q.name === e.target.value);
               if (p) {
-                setTone(p.tone, `Preset: ${p.name}`);
+                setTone({ ...p.tone, invert: tone.invert }, `Preset: ${p.name}`);
                 endMerge();
               }
             }}
@@ -194,15 +207,6 @@ export function ScanPanel() {
             endMerge();
           }}
         />
-        <Switch
-          label="Invert"
-          hint="For white lines on dark paper"
-          checked={tone.invert}
-          onChange={(invert) => {
-            setTone({ invert });
-            endMerge();
-          }}
-        />
       </Section>
       <Section title="Grain" open={false}>
         <Slider label="Camera noise" hint="Smooths speckle without softening edges" {...tones('noise')} />
@@ -212,22 +216,60 @@ export function ScanPanel() {
   );
 }
 
+/** Which of the two is the art. Found on import; a wrong guess is one tap to put right. */
+function GroundChoice({ light }: { light: boolean }) {
+  return (
+    <div className="field">
+      <span>The drawing is</span>
+      <Segments
+        label="The drawing is"
+        value={light ? 'light' : 'dark'}
+        onChange={(v) => setLightOnDark(v === 'light')}
+        options={[
+          { value: 'dark', label: 'Dark on light', hint: 'Pencil or ink on paper' },
+          { value: 'light', label: 'Light on dark', hint: 'Chalk, white pencil, or a white logo on black' },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Shown in place of a result that could not be the drawing. */
+function Flooded({ share, light }: { share: number; light: boolean }) {
+  return (
+    <div className="warning" role="status">
+      <b>This would turn {share}% of the page into ink</b>
+      <p>That is far more than a drawing has, so nothing was traced. One of these usually puts it right.</p>
+      <button className="btn" onClick={() => setLightOnDark(!light)}>
+        {light ? 'It is dark on light' : 'It is light on dark'}
+      </button>
+      <button className="btn" onClick={() => setMode('logo', 'Logo or flat art')}>
+        It is a logo or flat art
+      </button>
+      <button className="btn quiet" onClick={() => setExtract({ dense: true }, 'Trace it anyway')}>
+        Trace it anyway
+      </button>
+    </div>
+  );
+}
+
 const MODES: { id: ExtractMode; name: string; about: string }[] = [
   { id: 'pencil', name: 'Pencil sketch', about: 'Follows soft, grainy lines and keeps their tone' },
   { id: 'ink', name: 'Ink drawing', about: 'Dark lines; filled areas become shapes' },
   { id: 'fine', name: 'Fine line art', about: 'Hairlines and small detail, hardly any blending' },
   { id: 'technical', name: 'Technical drawing', about: 'Straight runs and corners, fewer stray marks' },
   { id: 'rough', name: 'Rough concept', about: 'Blends repeated passes into fewer lines' },
+  { id: 'logo', name: 'Logo or flat art', about: 'Solid shapes with crisp edges, each in its own colour' },
   { id: 'custom', name: 'Custom', about: 'Your own settings' },
 ];
 
 /** An everyday word for a colour, for people who cannot tell the swatches apart. */
-function colorName(hex: string): string {
+function colorName(hex: string, pens = false): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
   const top = Math.max(r, g, b),
     low = Math.min(r, g, b),
     c = top - low;
-  if (c < 32) return top < 90 ? 'Black or pencil' : 'Grey';
+  if (c < 32) return top < 90 ? (pens ? 'Black or pencil' : 'Black') : low > 215 ? 'White' : 'Grey';
   const hue = (60 * (top === r ? ((g - b) / c + 6) % 6 : top === g ? (b - r) / c + 2 : (r - g) / c + 4)) % 360;
   if (hue < 45 && hue >= 12 && top < 175) return 'Brown';
   const names: [number, string][] = [
@@ -250,15 +292,17 @@ export function LinesPanel() {
     p = scan.extract,
     stats = scan.stats;
   const busy = useEditor((s) => !!s.busy);
-  const tune = (key: keyof ExtractParams) => ({ value: p[key] as number, onChange: (v: number) => setExtract({ [key]: v, mode: 'custom' }), onEnd: endMerge });
-  const centre = p.strategy === 'centerline';
+  const logo = p.mode === 'logo',
+    own = logo ? {} : { mode: 'custom' as const };
+  const tune = (key: keyof ExtractParams) => ({ value: p[key] as number, onChange: (v: number) => setExtract({ [key]: v, ...own }), onEnd: endMerge });
+  const centre = p.strategy === 'centerline' && !logo;
   return (
     <Panel
       name="Lines"
       footer={
         <>
-          <button className="btn primary wide" disabled={busy || !stats} onClick={() => void goTo('refine')}>
-            Refine these lines
+          <button className="btn primary wide" disabled={busy || !stats || !!stats.flooded} onClick={() => void goTo('refine')}>
+            {logo ? 'Refine these shapes' : 'Refine these lines'}
           </button>
           <button className="btn quiet wide" onClick={cleanScan}>
             <Eraser size={14} />
@@ -267,50 +311,51 @@ export function LinesPanel() {
         </>
       }
     >
+      {!!stats?.flooded && <Flooded share={stats.flooded} light={scan.tone.invert} />}
       <Section title="Kind of drawing">
         <div className="modes" role="radiogroup" aria-label="Kind of drawing">
           {MODES.map((m) => (
             <label key={m.id}>
-              <input
-                type="radio"
-                name="mode"
-                checked={p.mode === m.id}
-                onChange={() => {
-                  setExtract({ mode: m.id, ...(m.id === 'custom' ? {} : EXTRACT_MODES[m.id]) }, `Mode: ${m.name}`);
-                  endMerge();
-                }}
-              />
+              <input type="radio" name="mode" checked={p.mode === m.id} onChange={() => setMode(m.id, m.name)} />
               <b>{m.name}</b>
               <small>{m.about}</small>
             </label>
           ))}
         </div>
       </Section>
-      <Section title="Pens and paper">
-        <Segments
-          label="Printed lines on the paper"
-          value={p.printed}
-          onChange={(printed) => {
-            setExtract({ printed }, 'Printed lines');
-            endMerge();
-          }}
-          options={[
-            { value: 'auto', label: 'Auto', hint: 'Takes out ruled or squared lines when they are plain to see' },
-            { value: 'remove', label: 'Remove', hint: 'Looks harder for printed lines' },
-            { value: 'keep', label: 'Keep' },
-          ]}
-        />
-        <p className="note">
-          {p.printed === 'keep'
-            ? 'Lines printed on the paper are traced like your own.'
-            : stats?.printedLines
-              ? `${stats.printedLines} printed lines taken out. Your strokes are carried across them.`
-              : stats
-                ? 'No printed lines found on this paper.'
-                : 'Ruled and squared paper is recognised by its even spacing.'}
-        </p>
+      <Section title={logo ? 'Colours' : 'Pens and paper'}>
+        {!logo && (
+          <>
+            <GroundChoice light={scan.tone.invert} />
+            <div className="field">
+              <span>Printed lines on the paper</span>
+              <Segments
+                label="Printed lines on the paper"
+                value={p.printed}
+                onChange={(printed) => {
+                  setExtract({ printed }, 'Printed lines');
+                  endMerge();
+                }}
+                options={[
+                  { value: 'auto', label: 'Auto', hint: 'Takes out ruled or squared lines when they are plain to see' },
+                  { value: 'remove', label: 'Remove', hint: 'Looks harder for printed lines' },
+                  { value: 'keep', label: 'Keep' },
+                ]}
+              />
+            </div>
+            <p className="note">
+              {p.printed === 'keep'
+                ? 'Lines printed on the paper are traced like your own.'
+                : stats?.printedLines
+                  ? `${stats.printedLines} printed lines taken out. Your strokes are carried across them.`
+                  : stats
+                    ? 'No printed lines found on this paper.'
+                    : 'Ruled and squared paper is recognised by its even spacing.'}
+            </p>
+          </>
+        )}
         {stats && stats.inks.length > 0 && (
-          <ul className="inks" aria-label="Pens found">
+          <ul className="inks" aria-label={logo ? 'Colours found' : 'Pens found'}>
             {stats.inks.map((ink) => (
               <li key={ink.color}>
                 <label data-off={ink.skipped || undefined}>
@@ -319,12 +364,12 @@ export function LinesPanel() {
                     checked={!ink.skipped}
                     onChange={() => {
                       const others = p.skipInks.filter((k) => k !== ink.color);
-                      setExtract({ skipInks: ink.skipped ? others : [...others, ink.color] }, ink.skipped ? 'Bring back a pen' : 'Leave out a pen');
+                      setExtract({ skipInks: ink.skipped ? others : [...others, ink.color] }, ink.skipped ? 'Bring back a colour' : 'Leave out a colour');
                       endMerge();
                     }}
                   />
                   <i style={{ background: ink.color }} aria-hidden />
-                  <span>{colorName(ink.color)}</span>
+                  <span>{colorName(ink.color, !logo)}</span>
                   <small className="num">{ink.skipped ? 'left out' : ink.strokes}</small>
                 </label>
               </li>
@@ -332,47 +377,55 @@ export function LinesPanel() {
           </ul>
         )}
         <Switch
-          label="Keep the pens’ colours"
-          hint="Off: every line gets one dark colour"
+          label={logo ? 'Keep these colours' : 'Keep the pens’ colours'}
+          hint={logo ? 'Off: every shape gets one colour' : 'Off: every line gets one dark colour'}
           checked={p.colors === 'drawn'}
           onChange={(on) => {
             setExtract({ colors: on ? 'drawn' : 'one' }, 'Pen colours');
             endMerge();
           }}
         />
-        <Switch
-          label="Ignore what is beside the page"
-          hint="A table, a hand or a knee around the paper"
-          checked={p.pageOnly}
-          onChange={(pageOnly) => {
-            setExtract({ pageOnly }, 'Beside the page');
-            endMerge();
-          }}
-        />
+        {!logo && (
+          <Switch
+            label="Ignore what is beside the page"
+            hint="A table, a hand or a knee around the paper"
+            checked={p.pageOnly}
+            onChange={(pageOnly) => {
+              setExtract({ pageOnly }, 'Beside the page');
+              endMerge();
+            }}
+          />
+        )}
       </Section>
-      <Section title="Turn ink into">
-        <Segments
-          label="Turn ink into"
-          value={p.strategy}
-          onChange={(strategy) => {
-            setExtract({ strategy });
-            endMerge();
-          }}
-          options={[
-            { value: 'centerline', label: 'Strokes' },
-            { value: 'outline', label: 'Shapes' },
-          ]}
-        />
-        <p className="note">
-          {centre
-            ? 'Finds the middle of every line and its thickness, so you can bend and restyle it like a stroke you drew.'
-            : 'Follows both edges of the ink. Best for bold brushwork, silhouettes and logos.'}
-        </p>
-      </Section>
-      <Section title="What counts as a line">
-        <Slider label="Sensitivity" hint="Higher picks up lighter marks" {...tune('sensitivity')} />
-        <Slider label="Follow fading lines" hint="How far a line is followed as it gets fainter" {...tune('faint')} />
-        <Slider label="Blend passes" hint="Merges pencil grain and lines drawn over each other" {...tune('blend')} />
+      {!logo && (
+        <Section title="Turn ink into">
+          <Segments
+            label="Turn ink into"
+            value={p.strategy}
+            onChange={(strategy) => {
+              setExtract({ strategy });
+              endMerge();
+            }}
+            options={[
+              { value: 'centerline', label: 'Strokes' },
+              { value: 'outline', label: 'Shapes' },
+            ]}
+          />
+          <p className="note">
+            {centre
+              ? 'Finds the middle of every line and its thickness, so you can bend and restyle it like a stroke you drew.'
+              : 'Follows both edges of the ink. Best for bold brushwork and silhouettes.'}
+          </p>
+        </Section>
+      )}
+      <Section title={logo ? 'What counts as a shape' : 'What counts as a line'}>
+        {!logo && (
+          <>
+            <Slider label="Sensitivity" hint="Higher picks up lighter marks" {...tune('sensitivity')} />
+            <Slider label="Follow fading lines" hint="How far a line is followed as it gets fainter" {...tune('faint')} />
+            <Slider label="Blend passes" hint="Merges pencil grain and lines drawn over each other" {...tune('blend')} />
+          </>
+        )}
         <Slider label="Ignore specks" hint="Skips dust and small dots" {...tune('specks')} />
         {centre && (
           <>
@@ -411,12 +464,20 @@ export function LinesPanel() {
       {stats && (
         <Section title="Found">
           <dl className="facts num">
-            <dt>Strokes</dt>
-            <dd>{stats.strokes}</dd>
+            {!logo && (
+              <>
+                <dt>Strokes</dt>
+                <dd>{stats.strokes}</dd>
+              </>
+            )}
             <dt>Filled shapes</dt>
             <dd>{stats.shapes}</dd>
-            <dt>Crossings and joints</dt>
-            <dd>{stats.junctions}</dd>
+            {!logo && (
+              <>
+                <dt>Crossings and joints</dt>
+                <dd>{stats.junctions}</dd>
+              </>
+            )}
             {centre && (
               <>
                 <dt>Usual thickness</dt>
@@ -451,6 +512,14 @@ function RefineSliders({ p, set }: { p: RefineParams; set: (q: Partial<RefinePar
         max={Math.round(16 * unit)}
         step={0.1}
       />
+      <Slider
+        label="Straighten sides, px"
+        hint="A side between two corners that strays less than this from a straight line becomes one. 0 is off."
+        {...tune('straight')}
+        min={0}
+        max={Math.round(4 * unit)}
+        step={0.1}
+      />
       <Slider label="Curve flow" hint="How long a wobble can be and still be smoothed" {...tune('smoothness')} />
       <Slider label="Fewer points" hint="Simpler curves are easier to edit" {...tune('simplify')} />
     </>
@@ -462,7 +531,8 @@ export function RefinePanel() {
     scan = doc.scan!,
     p = scan.refine,
     m = scan.metrics;
-  const unit = pixelUnit(doc.width, doc.height);
+  const unit = pixelUnit(doc.width, doc.height),
+    logo = scan.extract.mode === 'logo';
   const refined = objectsOfRole(doc, 'refined');
   return (
     <Panel
@@ -478,86 +548,90 @@ export function RefinePanel() {
         <button
           className="btn"
           onClick={() => {
-            setRefine(refineDefaultsFor(doc.width, doc.height), 'Reset correction');
+            setRefine(refineFor(scan.extract.mode, doc.width, doc.height), 'Reset correction');
             endMerge();
           }}
         >
           Reset to defaults
         </button>
       </Section>
-      <Section title="Thickness">
-        <Segments
-          label="Line thickness"
-          value={p.widthMode}
-          onChange={(widthMode) => {
-            setRefine({ widthMode });
-            endMerge();
-          }}
-          options={[
-            { value: 'original', label: 'As drawn' },
-            { value: 'uniform', label: 'All the same' },
-          ]}
-        />
-        {p.widthMode === 'original' ? (
-          <>
+      {!logo && (
+        <>
+          <Section title="Thickness">
+            <Segments
+              label="Line thickness"
+              value={p.widthMode}
+              onChange={(widthMode) => {
+                setRefine({ widthMode });
+                endMerge();
+              }}
+              options={[
+                { value: 'original', label: 'As drawn' },
+                { value: 'uniform', label: 'All the same' },
+              ]}
+            />
+            {p.widthMode === 'original' ? (
+              <>
+                <Slider
+                  label="Even out"
+                  hint="Softens accidental thick and thin spots"
+                  value={p.widthConsistency}
+                  onChange={(widthConsistency) => setRefine({ widthConsistency })}
+                  onEnd={endMerge}
+                />
+                <Slider
+                  label="Scale"
+                  value={p.widthScale}
+                  min={0.2}
+                  max={3}
+                  step={0.05}
+                  unit="×"
+                  onChange={(widthScale) => setRefine({ widthScale })}
+                  onEnd={endMerge}
+                />
+              </>
+            ) : (
+              <Slider
+                label="Thickness, px"
+                value={p.uniformWidth}
+                min={0.5}
+                max={Math.round(24 * unit)}
+                step={0.1}
+                onChange={(uniformWidth) => setRefine({ uniformWidth })}
+                onEnd={endMerge}
+              />
+            )}
+          </Section>
+          <Section title="Small gaps">
+            <Switch
+              label="Join accidental gaps"
+              hint="Only where direction, distance and thickness agree"
+              checked={p.gaps}
+              onChange={(gaps) => {
+                setRefine({ gaps });
+                endMerge();
+              }}
+            />
             <Slider
-              label="Even out"
-              hint="Softens accidental thick and thin spots"
-              value={p.widthConsistency}
-              onChange={(widthConsistency) => setRefine({ widthConsistency })}
+              label="Widest gap, px"
+              disabled={!p.gaps}
+              value={p.maxGap}
+              min={2}
+              max={Math.round(60 * unit)}
+              onChange={(maxGap) => setRefine({ maxGap })}
               onEnd={endMerge}
             />
             <Slider
-              label="Scale"
-              value={p.widthScale}
-              min={0.2}
-              max={3}
-              step={0.05}
-              unit="×"
-              onChange={(widthScale) => setRefine({ widthScale })}
+              label="Readiness to join"
+              hint="Higher joins on weaker evidence"
+              disabled={!p.gaps}
+              value={p.gapSensitivity}
+              onChange={(gapSensitivity) => setRefine({ gapSensitivity })}
               onEnd={endMerge}
             />
-          </>
-        ) : (
-          <Slider
-            label="Thickness, px"
-            value={p.uniformWidth}
-            min={0.5}
-            max={Math.round(24 * unit)}
-            step={0.1}
-            onChange={(uniformWidth) => setRefine({ uniformWidth })}
-            onEnd={endMerge}
-          />
-        )}
-      </Section>
-      <Section title="Small gaps">
-        <Switch
-          label="Join accidental gaps"
-          hint="Only where direction, distance and thickness agree"
-          checked={p.gaps}
-          onChange={(gaps) => {
-            setRefine({ gaps });
-            endMerge();
-          }}
-        />
-        <Slider
-          label="Widest gap, px"
-          disabled={!p.gaps}
-          value={p.maxGap}
-          min={2}
-          max={Math.round(60 * unit)}
-          onChange={(maxGap) => setRefine({ maxGap })}
-          onEnd={endMerge}
-        />
-        <Slider
-          label="Readiness to join"
-          hint="Higher joins on weaker evidence"
-          disabled={!p.gaps}
-          value={p.gapSensitivity}
-          onChange={(gapSensitivity) => setRefine({ gapSensitivity })}
-          onEnd={endMerge}
-        />
-      </Section>
+          </Section>
+        </>
+      )}
       {m && (
         <Section title="What changed">
           <dl className="facts num">

@@ -271,6 +271,7 @@ function Demo() {
         const lines = await engine.run('extract', {
           scan: scan.prepared.blob,
           params: DEFAULT_EXTRACT,
+          lightOnDark: false,
         });
         const refined = await engine.run('refine', {
           extracted: lines.objects,

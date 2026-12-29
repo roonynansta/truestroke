@@ -246,6 +246,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       originalName: str(s.originalName) ?? 'photo',
       originalWidth: num(s.originalWidth, width),
       originalHeight: num(s.originalHeight, height),
+      ground: HEX.test(String(s.ground)) ? String(s.ground) : '#ffffff',
       straightAsset: str(s.straightAsset) ?? null,
       preparedAsset: str(s.preparedAsset) ?? null,
       geometry: { ...DEFAULT_GEOMETRY, quad: quad as never, turns: num(g.turns, 0, 0, 3), straighten: num(g.straighten, 0, -45, 45) },
@@ -271,7 +272,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
               evidence: num(q.evidence, 0),
             }))
         : [],
-      stats: isObj(s.stats) ? ({ printedLines: 0, ...numbers(s.stats), inks: inks(s.stats.inks) } as never) : null,
+      stats: isObj(s.stats) ? ({ printedLines: 0, flooded: 0, ...numbers(s.stats), inks: inks(s.stats.inks) } as never) : null,
       metrics: isObj(s.metrics) ? (numbers(s.metrics) as never) : null,
       gapsJoined: num(s.gapsJoined, 0),
       extractKey: typeof s.extractKey === 'string' ? s.extractKey.slice(0, 1000) : null,

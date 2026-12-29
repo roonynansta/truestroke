@@ -13,6 +13,8 @@ export interface RefineParams {
   detail: number;
   /** 0..100: keeps gentle corners sharp. */
   corners: number;
+  /** A side between two corners that strays less than this from a straight line becomes one, in canvas pixels. 0 is off. */
+  straight: number;
   /** Furthest any point may move, in canvas pixels. */
   maxDisplacement: number;
   /** 0..100: how long a wobble can be and still be ironed out. */
@@ -37,6 +39,7 @@ export const DEFAULT_REFINE: RefineParams = {
   strength: 50,
   detail: 60,
   corners: 60,
+  straight: 0,
   maxDisplacement: 5,
   smoothness: 40,
   simplify: 45,
@@ -101,7 +104,9 @@ export function refineLine(raw: RawPath, p: RefineParams, unit: number): RefineR
   const strength = clamp(p.strength / 100, 0, 1);
   const calm = resampleCalm(s, unit);
   const reach = (lerp(9, 6, p.corners / 100) * unit + median(s.w) * 0.5) / s.step;
-  const corners = findCorners(calm, reach, p.corners / 100);
+  // Clean artwork has no tremor to be fooled by, so even slight corners in it are meant.
+  const corners = findCorners(calm, reach, (p.corners / 100) * (p.straight > 0 ? 1.2 : 1));
+  if (p.straight > 0) seatCorners(s, corners, raw);
   const widths = refineWidths(s, p, unit);
 
   let applied = strength > 0 ? 1 : 0;
@@ -114,11 +119,68 @@ export function refineLine(raw: RawPath, p: RefineParams, unit: number): RefineR
       if ((change.area <= LIMITS.area && change.bounds <= LIMITS.bounds) || tries >= 5) break;
       applied *= 0.6;
     }
-  } else if (s.n > 4) current = { ...calm, w: widths };
+  } else if (s.n > 4) {
+    current = { ...calm, w: widths };
+    if (p.straight > 0)
+      for (const c of corners) {
+        current.x[c] = s.x[c]!;
+        current.y[c] = s.y[c]!;
+      }
+  }
 
+  if (p.straight > 0) current = straightSides(current, corners, p.straight);
   const tolerance = lerp(0.35, 2.4, Math.pow(p.simplify / 100, 1.5)) * Math.max(0.6, unit) * (strength ? 1 : 0.8);
   const path = fitPath(current, corners, tolerance, lerp(0.3, 1.4, p.simplify / 100) * Math.max(0.6, unit));
   return { path, metrics: measure(s, current, corners, reach, p, applied) };
+}
+
+/** Even sampling steps over the very tip of a corner. This puts the sample back on it. */
+function seatCorners(s: Samples, corners: number[], raw: RawPath): void {
+  const p = raw.points;
+  for (const c of corners) {
+    const a = s.closed ? (c - 3 + s.n) % s.n : Math.max(0, c - 3),
+      b = s.closed ? (c + 3) % s.n : Math.min(s.n - 1, c + 3),
+      dx = s.x[b]! - s.x[a]!,
+      dy = s.y[b]! - s.y[a]!,
+      l = Math.hypot(dx, dy),
+      x = s.x[c]!,
+      y = s.y[c]!;
+    // Tips fold back on themselves; there the farthest point from the middle of the opening is the tip.
+    const off = (px: number, py: number) =>
+      l > s.step * 2 ? Math.abs((px - s.x[a]!) * dy - (py - s.y[a]!) * dx) / l : Math.hypot(px - (s.x[a]! + s.x[b]!) / 2, py - (s.y[a]! + s.y[b]!) / 2);
+    let far = off(x, y);
+    for (let i = 0; i < p.length; i += 3) {
+      if (Math.hypot(p[i]! - x, p[i + 1]! - y) > s.step * 1.5) continue;
+      const d = off(p[i]!, p[i + 1]!);
+      if (d > far) {
+        far = d;
+        s.x[c] = p[i]!;
+        s.y[c] = p[i + 1]!;
+      }
+    }
+  }
+}
+
+function straightSides(s: Samples, corners: number[], limit: number): Samples {
+  const x = s.x.slice(),
+    y = s.y.slice();
+  corners.forEach((a, i) => {
+    if (!s.closed && i + 1 >= corners.length) return;
+    const b = i + 1 < corners.length ? corners[i + 1]! : corners[0]! + s.n,
+      ax = s.x[a]!,
+      ay = s.y[a]!,
+      dx = s.x[b % s.n]! - ax,
+      dy = s.y[b % s.n]! - ay,
+      l = Math.hypot(dx, dy);
+    if (l < 1) return;
+    for (let k = a + 1; k < b; k++) if (Math.abs((s.x[k % s.n]! - ax) * dy - (s.y[k % s.n]! - ay) * dx) / l > limit) return;
+    for (let k = a + 1; k < b; k++) {
+      const t = (k - a) / (b - a);
+      x[k % s.n] = ax + dx * t;
+      y[k % s.n] = ay + dy * t;
+    }
+  });
+  return { ...s, x, y };
 }
 
 /** Fits an editable path to a traced line with only pixel stair-steps removed. */
@@ -294,7 +356,7 @@ function measure(before: Samples, after: Samples, corners: number[], reach: numb
   const mean = sum / before.n;
   const e = bending(before);
   // Hold the finished line to a slightly gentler test, so a corner on the edge is not miscounted.
-  const after2 = findCorners(after, reach, Math.min(1, p.corners / 100 + 0.15));
+  const after2 = findCorners(after, reach, Math.min(p.straight > 0 ? 1.3 : 1, p.corners / 100 + 0.15));
   const kept = corners.filter((c) => after2.some((q) => Math.min(Math.abs(q - c), before.closed ? before.n - Math.abs(q - c) : Infinity) <= reach)).length;
   return {
     maxDisplacement: max,

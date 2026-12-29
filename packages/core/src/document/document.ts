@@ -39,6 +39,8 @@ export interface ScanState {
   originalName: string;
   originalWidth: number;
   originalHeight: number;
+  /** Colour of what the art was drawn on: white for paper, darker for a board or a logo's backdrop. */
+  ground: string;
   /** The photo after crop and perspective only, in canvas space. */
   straightAsset: string | null;
   preparedAsset: string | null;
@@ -141,6 +143,12 @@ export function updateObjects(
 /** Every object the artist can currently pick: on visible, unlocked vector layers. */
 export function pickableObjects(d: TrueStrokeDocument): VectorObject[] {
   return d.layers.flatMap((l) => (l.type === 'vector' && l.visible && !l.locked ? l.objects : []));
+}
+
+/** What blank paper looks like in the prepared scan. */
+export function paperOf(s: Pick<ScanState, 'tone' | 'ground'>): string {
+  const { shadows, background, whiteBalance } = s.tone;
+  return shadows || background || whiteBalance ? (s.tone.invert ? '#000000' : '#ffffff') : s.ground;
 }
 
 export function assetsOf(d: TrueStrokeDocument): string[] {

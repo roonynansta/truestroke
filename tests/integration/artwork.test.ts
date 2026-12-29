@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import type { Raster } from '@truestroke/core';
+import {
+  artworkRefineDefaults,
+  correctTone,
+  DEFAULT_EXTRACT,
+  DEFAULT_TONE,
+  detectPaper,
+  EXTRACT_MODES,
+  extractDrawing,
+  fromHex,
+  lookAtArt,
+  NEUTRAL_TONE,
+  pixelUnit,
+  refineDrawing,
+} from '@truestroke/core';
+import { DRAWINGS } from '../../scripts/lib/drawings';
+import { asJpeg, chalkPhoto, emblem } from '../../scripts/lib/logos';
+import { notebookPhoto } from '../../scripts/lib/notebook';
+import { overlap, paint } from '../../scripts/lib/overlap';
+import { penDrawing } from '../../scripts/lib/pens';
+import { DAYLIGHT, INDOORS } from '../../scripts/lib/phone';
+import { renderDrawing } from '../../scripts/lib/render';
+import { score } from '../../scripts/lib/score';
+
+const LOGO = { ...DEFAULT_EXTRACT, mode: 'logo' as const, ...EXTRACT_MODES.logo };
+const trace = (src: Raster) => {
+  const found = extractDrawing(src, LOGO),
+    done = refineDrawing(found.objects, [], artworkRefineDefaults(src.width, src.height), pixelUnit(src.width, src.height)).objects;
+  return { found, match: overlap(src, paint(done, src.width, src.height, found.ground!, 1).raster, found.ground!) };
+};
+const closeTo = (a: string, b: string) => Math.hypot(...fromHex(a).map((v, k) => v - fromHex(b)[k]!)) < 8;
+
+describe('telling pictures apart', () => {
+  it.each([
+    ['white on black', '#000000', '#ffffff', true],
+    ['white on red', '#c81e1e', '#ffffff', true],
+    ['black on yellow', '#ffd400', '#111111', false],
+    ['black on white', '#ffffff', '#111111', false],
+  ])('knows a logo in %s', async (_, ground, main, lightOnDark) => {
+    const clean = emblem(900, ground, { main });
+    for (const src of [clean, await asJpeg(clean, 80)]) {
+      const look = lookAtArt(src);
+      expect(look).toMatchObject({ flat: true, solid: true, lightOnDark });
+      expect(closeTo(look.ground, ground)).toBe(true);
+    }
+  });
+  it('takes none of the paper drawings for a logo, or for light on dark', () => {
+    for (const d of DRAWINGS) {
+      const { image } = renderDrawing(d, 900),
+        page = detectPaper(image);
+      expect(lookAtArt(image, page?.quad ?? null), d.id).toMatchObject({ solid: false, lightOnDark: false });
+    }
+  });
+  it('takes a dim phone photo of ruled paper for what it is', async () => {
+    const { photo } = await notebookPhoto(penDrawing('red', 'light'), 1000, { ...INDOORS, rules: 34, upright: false, margin: true, dark: 0 });
+    expect(lookAtArt(photo)).toMatchObject({ flat: false, lightOnDark: false });
+  });
+});
+
+describe('logos and flat art', () => {
+  it.each([
+    ['white on black', '#000000', { main: '#ffffff' }, 5],
+    ['white on red', '#c81e1e', { main: '#ffffff' }, 5],
+    ['two colours', '#101828', { main: '#ffffff', second: '#ff7a00' }, 5],
+    ['colours that touch', '#1a7a3a', { main: '#ffffff', second: '#ffd400', edge: '#101010' }, 0],
+    ['black and grey', '#ffffff', { main: '#111111', second: '#888888' }, 5],
+  ])('covers %s almost exactly, in its own colours', async (_, ground, inks, shapes) => {
+    const clean = emblem(1000, ground, inks);
+    for (const [src, least] of [
+      [clean, 0.993],
+      [await asJpeg(clean, 80), 0.975],
+    ] as const) {
+      const { found, match } = trace(src);
+      expect(match.iou).toBeGreaterThan(least);
+      expect(match.wrong).toBeLessThan(60);
+      if (shapes) expect(found.objects).toHaveLength(shapes);
+      expect(found.objects.every((o) => o.kind === 'shape')).toBe(true);
+      for (const c of Object.values(inks)) expect(found.stats.inks.some((k) => closeTo(k.color, c))).toBe(true);
+    }
+  });
+  it('keeps corners sharp and sides straight', () => {
+    const { objects } = extractDrawing(emblem(1000, '#000000', { main: '#ffffff' }), LOGO);
+    const nodes = objects.flatMap((o) => o.paths.flatMap((p) => p.nodes));
+    for (const [x, y] of [
+      [200, 640],
+      [300, 400],
+      [440, 520],
+      [570, 400],
+      [850, 400],
+      [647, 640],
+    ])
+      expect(Math.min(...nodes.map((n) => (n.corner ? Math.hypot(n.x - x!, n.y - y!) : Infinity)))).toBeLessThan(1.2);
+    // The N is ten straight sides, so it needs ten points and hardly more.
+    const letter = objects.find((o) => o.paths[0]!.nodes.some((n) => Math.hypot(n.x - 200, n.y - 640) < 2))!;
+    expect(letter.paths[0]!.nodes.length).toBeLessThanOrEqual(14);
+  });
+  it('leaves a colour out on request', () => {
+    const src = emblem(700, '#101828', { main: '#ffffff', second: '#ff7a00' }),
+      all = extractDrawing(src, LOGO),
+      orange = all.stats.inks.find((k) => closeTo(k.color, '#ff7a00'))!,
+      some = extractDrawing(src, { ...LOGO, skipInks: [orange.color] });
+    expect(some.objects.length).toBe(all.objects.length - orange.strokes);
+    expect(some.stats.inks.find((k) => k.color === orange.color)!.skipped).toBe(true);
+  });
+  it('is quiet about an empty picture', () => {
+    const blank = { width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(255) };
+    expect(extractDrawing(blank, LOGO).objects).toEqual([]);
+    expect(lookAtArt(blank).solid).toBe(false);
+  });
+});
+
+describe('light art on a dark ground', () => {
+  it.each([
+    ['daylight', DAYLIGHT],
+    ['a dim room', INDOORS],
+  ])('traces chalk on a board in %s', async (_, look) => {
+    const { photo, drawing } = await chalkPhoto(1100, look),
+      seen = lookAtArt(photo);
+    expect(seen).toMatchObject({ lightOnDark: true, flat: false });
+    const scan = correctTone(photo, { ...DEFAULT_TONE, invert: true });
+    // The corrected board stays a board: dark, with light marks.
+    expect(scan.data[4 * (20 * scan.width + 20)]).toBeLessThan(40);
+    const found = extractDrawing(scan, DEFAULT_EXTRACT, undefined, true);
+    expect(score(drawing, found.objects).f).toBeGreaterThan(0.97);
+    expect(new Set(found.objects.map((o) => o.color))).toEqual(new Set(['#ffffff']));
+  });
+  it('keeps coloured chalk in its own colour', () => {
+    const r = renderDrawing(penDrawing('blue', 'firm'), 800).image,
+      data = r.data.map((v, i) => (i % 4 === 3 ? 255 : 255 - v));
+    const found = extractDrawing({ ...r, data }, DEFAULT_EXTRACT, undefined, true);
+    // The negative of blue ink on cream is yellow chalk on near black.
+    const [red, , blue] = fromHex(found.stats.inks[0]!.color);
+    expect(red - blue).toBeGreaterThan(60);
+  });
+});
+
+describe('results that cannot be a drawing', () => {
+  const logo = emblem(900, '#000000', { main: '#ffffff' });
+  it('refuses to turn most of the page into ink, and says how much it was', () => {
+    const { objects, stats } = extractDrawing(logo, DEFAULT_EXTRACT);
+    expect(objects).toEqual([]);
+    expect(stats.flooded).toBeGreaterThan(45);
+  });
+  it('does it all the same when told to', () => {
+    const { objects, stats } = extractDrawing(logo, { ...DEFAULT_EXTRACT, dense: true });
+    expect(objects.length).toBeGreaterThan(0);
+    expect(stats.flooded).toBe(0);
+  });
+  it('never refuses the test drawings', () => {
+    for (const d of DRAWINGS) expect(extractDrawing(renderDrawing(d, 700).image, DEFAULT_EXTRACT).stats.flooded, d.id).toBe(0);
+  });
+  it('passes a dark picture through unchanged when no correction is asked for', () => {
+    const out = correctTone(logo, NEUTRAL_TONE);
+    let worst = 0;
+    for (let i = 0; i < out.data.length; i++) worst = Math.max(worst, Math.abs(out.data[i]! - logo.data[i]!));
+    expect(worst).toBeLessThanOrEqual(3);
+  });
+});

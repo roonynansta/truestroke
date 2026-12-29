@@ -1,5 +1,5 @@
 import type { TrueStrokeDocument } from '@truestroke/core';
-import { assetsOf, createDocument, createId, DEFAULT_EXTRACT } from '@truestroke/core';
+import { assetsOf, createDocument, createId, DEFAULT_EXTRACT, DEFAULT_REFINE } from '@truestroke/core';
 import { FILE_EXTENSION, MIME_TYPE, packProject, ProjectFormatError, unpackProject } from '@truestroke/project-format';
 import type { ProjectRow } from './db';
 import { db, storageMessage } from './db';
@@ -128,8 +128,10 @@ function upgraded(doc: TrueStrokeDocument): TrueStrokeDocument {
     ...doc,
     scan: {
       ...doc.scan,
+      ground: doc.scan.ground ?? '#ffffff',
       extract: { ...DEFAULT_EXTRACT, ...extract },
-      stats: stats && { ...stats, printedLines: stats.printedLines ?? 0, inks: stats.inks ?? [] },
+      refine: { ...DEFAULT_REFINE, ...doc.scan.refine },
+      stats: stats && { ...stats, printedLines: stats.printedLines ?? 0, inks: stats.inks ?? [], flooded: stats.flooded ?? 0 },
     },
   };
 }

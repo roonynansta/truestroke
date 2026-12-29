@@ -1,5 +1,5 @@
 import type { Layer, Rect, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
-import { displacementOf, flatOf, layerByRole, objectBounds, unionBounds } from '@truestroke/core';
+import { displacementOf, flatOf, layerByRole, objectBounds, paperOf, unionBounds } from '@truestroke/core';
 import { assetBitmap } from '../state/assets';
 import type { SourceName } from '../state/editor';
 import { selectedObjects, useEditor } from '../state/editor';
@@ -143,9 +143,12 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   if (scene.kind !== 'art') {
     world();
     const img = scene.kind === 'photo' ? assetBitmap(d.scan!.originalAsset) : s.preview;
-    ctx.fillStyle = '#ffffff';
-    if (img) ctx.drawImage(img, 0, 0, scene.width, scene.height);
-    else {
+    ctx.fillStyle = d.scan!.ground;
+    if (img) {
+      // See-through pictures need something behind them.
+      ctx.fillRect(0, 0, scene.width, scene.height);
+      ctx.drawImage(img, 0, 0, scene.width, scene.height);
+    } else {
       ctx.globalAlpha = 0.1;
       ctx.fillRect(0, 0, scene.width, scene.height);
     }
@@ -203,7 +206,7 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
     const src = assetBitmap(s.view.reference === 'blue' ? d.scan.preparedAsset! : d.scan.straightAsset);
     if (!src) return;
     ctx.globalAlpha = s.view.referenceOpacity;
-    ctx.drawImage(s.view.reference === 'blue' ? blueprint(src) : src, 0, 0, d.width, d.height);
+    ctx.drawImage(s.view.reference === 'blue' ? blueprint(src, paperOf(d.scan)) : src, 0, 0, d.width, d.height);
   };
   if (compare === 'moved' && d.scan) {
     const l = layerByRole(d, 'refined') as VectorLayer | undefined;
@@ -221,7 +224,7 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
     ? d.layers.filter((l) => l.role === focus).map((l) => ({ ...l, visible: true, opacity: 1 }))
     : d.layers.filter((l) => l.type === 'vector' && l.visible);
   for (const l of list) drawLayer(ctx, l, d, s.live, clip);
-  if (overlay.draft) drawObject(ctx, overlay.draft, 1, overlay.draft.erase ? '#ffffff' : undefined);
+  if (overlay.draft) drawObject(ctx, overlay.draft, 1, overlay.draft.erase ? eraserLook(d) : undefined);
 
   if (s.view.grid && v.zoom > 0.05) drawGrid(ctx, d, v, dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -230,6 +233,13 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   ctx.lineWidth = 1;
   ctx.strokeRect(Math.round(v.x) - 0.5, Math.round(v.y) - 0.5, Math.round(d.width * v.zoom) + 1, Math.round(d.height * v.zoom) + 1);
   drawSelection(ctx, v, dpr, c, overlay);
+}
+
+/** The eraser shows what it will leave behind: blank paper on the scan, the canvas elsewhere. */
+function eraserLook(d: TrueStrokeDocument): string {
+  const l = d.layers.find((q) => q.id === d.activeLayer);
+  if (l?.role === 'prepared' && d.scan) return paperOf(d.scan);
+  return d.background === 'transparent' ? '#ffffff' : d.background;
 }
 
 function drawGrid(ctx: Ctx, d: TrueStrokeDocument, v: Viewport, dpr: number): void {

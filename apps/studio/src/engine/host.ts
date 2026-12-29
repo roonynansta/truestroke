@@ -1,5 +1,5 @@
 import type { Raster, ScanGeometry } from '@truestroke/core';
-import { correctTone, detectPaper, extractDrawing, fitRaster, refineDrawing, straightenScan } from '@truestroke/core';
+import { correctTone, detectPaper, extractDrawing, fitRaster, lookAtArt, refineDrawing, straightenScan } from '@truestroke/core';
 import type { EncodedImage, Jobs, JobName, Reply, Request } from './protocol';
 
 const SMALL = 1000;
@@ -15,13 +15,35 @@ async function decode(blob: Blob, maxPixels = Infinity): Promise<{ raster: Raste
   const width = Math.max(1, Math.round(bitmap.width * k)),
     height = Math.max(1, Math.round(bitmap.height * k));
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, width, height);
-  const out = { raster: ctx.getImageData(0, 0, width, height) as Raster, fullWidth: bitmap.width, fullHeight: bitmap.height };
+  const raster = ctx.getImageData(0, 0, width, height) as Raster;
+  layOnBackdrop(raster);
+  const out = { raster, fullWidth: bitmap.width, fullHeight: bitmap.height };
   bitmap.close();
   return out;
+}
+
+/** See-through pictures get a backdrop their art stands out from: white, or dark for white art. */
+function layOnBackdrop({ data }: Raster): void {
+  let clear = 0,
+    solid = 0,
+    pale = 0;
+  for (let p = 0; p < data.length; p += 4) {
+    if (data[p + 3]! < 255) clear++;
+    if (data[p + 3]! > 200) {
+      solid++;
+      if (Math.min(data[p]!, data[p + 1]!, data[p + 2]!) > 200) pale++;
+    }
+  }
+  if (!clear) return;
+  const back = pale > solid * 0.25 ? [29, 31, 33] : [255, 255, 255];
+  for (let p = 0; p < data.length; p += 4) {
+    const a = data[p + 3]! / 255;
+    if (a === 1) continue;
+    for (let k = 0; k < 3; k++) data[p + k] = data[p + k]! * a + back[k]! * (1 - a);
+    data[p + 3] = 255;
+  }
 }
 
 const toImageData = (r: Raster) => new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height);
@@ -57,7 +79,10 @@ export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) 
       photos.clear();
       photos.set(key, { full: raster, small, scale: small.width / raster.width });
       straight = null;
-      return { result: { width: raster.width, height: raster.height, fullWidth, fullHeight, paper: detectPaper(raster) } };
+      let art = lookAtArt(raster);
+      const paper = art.flat ? null : detectPaper(raster);
+      if (paper) art = lookAtArt(raster, paper.quad);
+      return { result: { width: raster.width, height: raster.height, fullWidth, fullHeight, paper, art } };
     },
     async preview({ key, geometry, tone, maxSide }) {
       const { small, scale } = photo(key);
@@ -77,9 +102,9 @@ export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) 
       const original = await encode(page, 'image/jpeg');
       return { result: { prepared, straight: original, width: page.width, height: page.height }, transfer: [prepared.bitmap, original.bitmap] };
     },
-    async extract({ scan, params }, progress) {
+    async extract({ scan, params, lightOnDark }, progress) {
       const raster = scan instanceof Blob ? (await decode(scan)).raster : scan;
-      return { result: extractDrawing(raster, params, progress) };
+      return { result: extractDrawing(raster, params, progress, lightOnDark) };
     },
     async refine({ extracted, gaps, params, unit, previous }, progress) {
       return { result: refineDrawing(extracted, gaps, params, unit, previous ?? undefined, progress) };

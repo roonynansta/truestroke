@@ -1,4 +1,5 @@
 import type {
+  ExtractMode,
   ExtractParams,
   RasterLayer,
   RefineParams,
@@ -10,9 +11,12 @@ import type {
   VectorObject,
 } from '@truestroke/core';
 import {
+  artworkRefineDefaults,
   DEFAULT_EXTRACT,
   DEFAULT_GEOMETRY,
   DEFAULT_TONE,
+  EXTRACT_MODES,
+  NEUTRAL_TONE,
   createId,
   layerByRole,
   pixelUnit,
@@ -88,19 +92,23 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
     say('This picture is too small to trace. It needs at least 32 pixels on each side.', 'error');
     return false;
   }
-  const { settings } = useApp.getState();
+  const { settings } = useApp.getState(),
+    { art } = info,
+    logo = art.flat && art.solid;
   const originalAsset = putAsset(file);
   const scan: ScanState = {
     originalAsset,
     originalName: file.name || 'Pasted picture',
     originalWidth: info.width,
     originalHeight: info.height,
+    ground: art.ground,
     straightAsset: null,
     preparedAsset: null,
     geometry: { ...DEFAULT_GEOMETRY, quad: info.paper?.quad ?? null },
-    tone: DEFAULT_TONE,
-    extract: DEFAULT_EXTRACT,
-    refine: refineDefaultsFor(info.width, info.height),
+    // Clean artwork has no paper or shadows to correct.
+    tone: { ...(logo ? NEUTRAL_TONE : DEFAULT_TONE), invert: art.lightOnDark },
+    extract: logo ? { ...DEFAULT_EXTRACT, mode: 'logo', ...EXTRACT_MODES.logo } : DEFAULT_EXTRACT,
+    refine: refineFor(logo ? 'logo' : 'pencil', info.width, info.height),
     gaps: [],
     stats: null,
     metrics: null,
@@ -114,7 +122,7 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
     name: name ?? (file.name.replace(/\.[^.]+$/, '') || 'Untitled drawing'),
     width: info.width,
     height: info.height,
-    background: '#ffffff',
+    background: logo || art.lightOnDark ? art.ground : '#ffffff',
     layers: [
       rasterLayer('Original Photograph', { role: 'original', locked: true, visible: false }),
       rasterLayer('Prepared Scan', { role: 'prepared', visible: false }),
@@ -131,6 +139,8 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
   photoKey.main = id;
   if (info.width < info.fullWidth)
     say(`This photo is very large, so it is worked on at ${info.width} × ${info.height}. The full original stays in the project.`);
+  if (logo) say('This looks like a logo, so it will become solid shapes with crisp edges. You can change that in the Lines step.');
+  else if (art.lightOnDark) say('This is light on dark, so the light marks will be traced. You can change that in the Lines step.');
   if (info.paper) say('Found the edges of the page. Drag a corner if one is off.');
   void refreshPreview();
   return true;
@@ -243,7 +253,7 @@ async function prepareScan(): Promise<boolean> {
         ...d.scan!,
         preparedAsset: prepared,
         straightAsset: straight,
-        ...(resized && !d.scan!.stats ? { refine: { ...d.scan!.refine, ...sizes(out.width, out.height) } } : {}),
+        ...(resized && !d.scan!.stats ? { refine: { ...d.scan!.refine, ...sizes(d.scan!.extract.mode, out.width, out.height) } } : {}),
       },
     };
     return {
@@ -256,16 +266,18 @@ async function prepareScan(): Promise<boolean> {
   return true;
 }
 
-function sizes(w: number, h: number): Pick<RefineParams, 'maxDisplacement' | 'maxGap' | 'uniformWidth'> {
-  const { maxDisplacement, maxGap, uniformWidth } = refineDefaultsFor(w, h);
-  return { maxDisplacement, maxGap, uniformWidth };
+function sizes(mode: ExtractMode, w: number, h: number): Pick<RefineParams, 'maxDisplacement' | 'maxGap' | 'uniformWidth' | 'straight'> {
+  const { maxDisplacement, maxGap, uniformWidth, straight } = refineFor(mode, w, h);
+  return { maxDisplacement, maxGap, uniformWidth, straight };
 }
+/** Correction to start from: hand-drawn lines need more than clean artwork. */
+export const refineFor = (mode: ExtractMode, w: number, h: number): RefineParams => (mode === 'logo' ? artworkRefineDefaults(w, h) : refineDefaultsFor(w, h));
 
 // ---- Lines step ---------------------------------------------------------------------------------
 
 function extractKeyOf(d: TrueStrokeDocument): string {
   const marks = (layerByRole(d, 'prepared') as RasterLayer | undefined)?.marks ?? [];
-  return JSON.stringify([d.scan!.preparedAsset, d.scan!.extract, marks.map((m) => m.id)]);
+  return JSON.stringify([d.scan!.preparedAsset, d.scan!.extract, d.scan!.tone.invert, marks.map((m) => m.id)]);
 }
 
 let extractTimer = 0;
@@ -273,6 +285,61 @@ export function setExtract(p: Partial<ExtractParams>, label = 'Adjust line extra
   editScan(label, (s) => ({ ...s, extract: { ...s.extract, ...p } }), `extract:${Object.keys(p).join()}`);
   clearTimeout(extractTimer);
   extractTimer = window.setTimeout(() => void extractLines(), 280);
+}
+
+const same = (a: object, b: object) => (Object.keys(b) as (keyof typeof b)[]).every((k) => a[k] === b[k]);
+
+/** Changes what kind of drawing this is, and with it any settings the artist has not touched. */
+export function setMode(mode: ExtractMode, name: string): void {
+  const s = currentDoc()?.scan;
+  if (!s) return;
+  const was = s.extract.mode === 'logo',
+    logo = mode === 'logo',
+    { invert } = s.tone;
+  if (was === logo) {
+    setExtract({ mode, ...(mode === 'custom' ? {} : EXTRACT_MODES[mode]) }, `Mode: ${name}`);
+    endMerge();
+    return;
+  }
+  rememberPrepared();
+  change(`Mode: ${name}`, (d) => {
+    const q = d.scan!,
+      untouched = same(q.tone, { ...(was ? NEUTRAL_TONE : DEFAULT_TONE), invert }),
+      asGiven = same(q.refine, refineFor(q.extract.mode, d.width, d.height));
+    return {
+      ...d,
+      scan: {
+        ...q,
+        tone: untouched ? { ...(logo ? NEUTRAL_TONE : DEFAULT_TONE), invert } : q.tone,
+        // The colours that were left out belong to the other way of tracing.
+        extract: { ...q.extract, mode, ...(mode === 'custom' ? {} : EXTRACT_MODES[mode]), skipInks: [], dense: false },
+        refine: asGiven ? refineFor(mode, d.width, d.height) : q.refine,
+      },
+    };
+  });
+  void retrace();
+}
+
+/** Light marks on a dark ground, or dark marks on light paper. */
+export function setLightOnDark(invert: boolean): void {
+  rememberPrepared();
+  change(invert ? 'Light on dark' : 'Dark on light', (d) => {
+    const s = d.scan!,
+      dark = brightness(s.ground) < 128 ? s.ground : '#1d1f21',
+      plain = ['#ffffff', '#1d1f21', s.ground].includes(d.background);
+    return { ...d, background: plain ? (invert ? dark : '#ffffff') : d.background, scan: { ...s, tone: { ...s.tone, invert } } };
+  });
+  void refreshPreview();
+  if (get().stage === 'lines') void retrace();
+  else if (get().view.scanView === 'photo') setView({ scanView: 'page' });
+}
+const brightness = (hex: string) => [1, 3, 5].reduce((s, i, k) => s + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k]!, 0);
+
+/** Makes the scan again if its settings changed, then the lines. */
+async function retrace(): Promise<void> {
+  clearTimeout(extractTimer);
+  if (get().busy) engine.cancelQuietly();
+  if (await prepareScan()) await extractLines();
 }
 
 let extractRun = 0;
@@ -288,19 +355,22 @@ export async function extractLines(force = false): Promise<boolean> {
   const layer = layerByRole(doc, 'prepared') as RasterLayer | undefined;
   const scan = layer?.marks.length ? await composeScan(doc, layer) : assetBlob(doc.scan.preparedAsset)!;
   const params = doc.scan.extract;
-  const out = await working('Finding lines', (progress) => engine.run('extract', { scan, params }, progress));
+  const out = await working('Finding lines', (progress) => engine.run('extract', { scan, params, lightOnDark: doc.scan!.tone.invert }, progress));
   if (!out || run !== extractRun || currentDoc()?.id !== doc.id) return false;
   const traced = new Map(objectsOfRole(currentDoc()!, 'extracted').map((o) => [o.id, o.color]));
   const recolored = (o: VectorObject) => !!o.sources?.length && o.sources.every((id) => traced.has(id) && traced.get(id) !== o.color);
   const lostEdits = objectsOfRole(currentDoc()!, 'refined').filter((o) => o.edited || recolored(o)).length;
+  // White shapes on a white canvas would be there but not to be seen, so the canvas takes the art's own ground.
+  const ground = out.ground ?? doc.scan.ground;
   patch((d) => ({
     ...d,
-    scan: { ...d.scan!, gaps: out.gaps, stats: out.stats, extractKey: key, refineKey: null },
+    background: out.ground && ['#ffffff', d.scan!.ground].includes(d.background) ? out.ground : d.background,
+    scan: { ...d.scan!, ground, gaps: out.gaps, stats: out.stats, extractKey: key, refineKey: null },
     layers: d.layers.map((l) =>
       l.role === 'extracted' && l.type === 'vector' ? { ...l, objects: out.objects } : l.role === 'refined' && l.type === 'vector' ? { ...l, objects: [] } : l,
     ),
   }));
-  if (!out.objects.length) say('No lines found with these settings. Try raising Sensitivity, or lower Clear paper in the Scan step.');
+  if (!out.objects.length && !out.stats.flooded) say('No lines found with these settings. Try raising Sensitivity, or lower Clear paper in the Scan step.');
   if (lostEdits) say(`Lines were traced again, which replaced ${lostEdits} stroke${lostEdits > 1 ? 's' : ''} you had edited. Undo brings them back.`);
   await refineLines(true);
   return true;
