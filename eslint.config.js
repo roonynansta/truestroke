@@ -15,5 +15,6 @@ export default ts.config(
       'no-control-regex': 'off',
     },
   },
+  { files: ['**/sw.js'], languageOptions: { globals: { __FILES__: 'readonly' } } },
   { files: ['apps/**/*.{ts,tsx}'], plugins: { 'react-hooks': hooks }, rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' } },
 );

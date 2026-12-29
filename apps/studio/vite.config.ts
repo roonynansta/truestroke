@@ -19,8 +19,8 @@ function offline(): Plugin {
       for (const c of Object.values(bundle)) hash.update(c.type === 'chunk' ? c.code : c.source);
       for (const f of walk(pub)) hash.update(readFileSync(f));
       const source = readFileSync(join(root, 'src/sw.js'), 'utf8')
-        .replace('__FILES__', JSON.stringify(files))
-        .replace('__VERSION__', hash.digest('hex').slice(0, 12));
+        .replaceAll('__FILES__', JSON.stringify(files))
+        .replaceAll('__VERSION__', hash.digest('hex').slice(0, 12));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };
