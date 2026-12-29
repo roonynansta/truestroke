@@ -299,6 +299,8 @@ const project = (): TrueStrokeDocument => {
       stats: null,
       metrics: null,
       gapsJoined: 2,
+      extractKey: 'k',
+      refineKey: null,
     },
   };
 };

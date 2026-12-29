@@ -1,0 +1,703 @@
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import {
+  Copy,
+  CornerUpRight,
+  Eraser,
+  FlipHorizontal2,
+  FlipVertical2,
+  Lock,
+  Maximize,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  ScanLine,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import type { ExtractMode, ExtractParams, RefineParams, SnapShape, ToneParams } from '@truestroke/core';
+import {
+  averageWidth,
+  countNodes,
+  DEFAULT_TONE,
+  EXTRACT_MODES,
+  NEUTRAL_TONE,
+  pixelUnit,
+  refineDefaultsFor,
+  scaling,
+  setObjectWidth,
+  snapPath,
+  transformObject,
+} from '@truestroke/core';
+import { previewEngine } from '../engine/client';
+import { useApp } from '../state/app';
+import { assetBlob } from '../state/assets';
+import {
+  change,
+  currentDoc,
+  deleteSelected,
+  duplicateSelected,
+  editSelected,
+  endMerge,
+  objectsOfRole,
+  selectedObjects,
+  setTools,
+  setView,
+  useDoc,
+  useEditor,
+} from '../state/editor';
+import { cleanScan, extractLines, goTo, refineSelection, restoreSelection, setExtract, setGeometry, setRefine, setTone } from '../state/workflow';
+import { addPoints, removePoints, toggleCorner } from '../canvas/controller';
+import { selectionBox } from '../canvas/render';
+import { IconButton, Section, Segments, Slider, Switch } from '../ui/kit';
+
+function Panel({ children, footer, name }: { children: ReactNode; footer?: ReactNode; name: string }) {
+  return (
+    <section className="panel" aria-label={name}>
+      <div className="panel-scroll">{children}</div>
+      {footer && <div className="panel-foot">{footer}</div>}
+    </section>
+  );
+}
+
+const TONE_PRESETS: { name: string; tone: ToneParams }[] = [
+  { name: 'Automatic', tone: DEFAULT_TONE },
+  { name: 'Faint pencil', tone: { ...DEFAULT_TONE, background: 35, contrast: 25, detail: 95, noise: 10, texture: 10 } },
+  { name: 'Phone photo, bad light', tone: { ...DEFAULT_TONE, shadows: 100, background: 75, noise: 40, texture: 40 } },
+  { name: 'Flatbed scan', tone: { ...DEFAULT_TONE, shadows: 30, background: 30, noise: 0, texture: 5, whiteBalance: 30 } },
+  { name: 'No correction', tone: NEUTRAL_TONE },
+];
+
+export function ScanPanel() {
+  const scan = useDoc().scan!;
+  const view = useEditor((s) => s.view.scanView);
+  const { tone, geometry } = scan;
+  const tones = (key: keyof ToneParams) => ({ value: tone[key] as number, onChange: (v: number) => setTone({ [key]: v }), onEnd: endMerge });
+  const preset = TONE_PRESETS.find((p) => (Object.keys(p.tone) as (keyof ToneParams)[]).every((k) => p.tone[k] === tone[k]));
+  const find = async () => {
+    const blob = assetBlob(scan.originalAsset),
+      d = currentDoc();
+    if (!blob || !d) return;
+    const { paper } = await previewEngine.run('open', { key: d.id, blob, maxPixels: 26e6 });
+    if (paper) setGeometry({ quad: paper.quad }, 'Find page edges');
+    else useApp.getState().toast('No clear page edge in this photo. Drag the corners yourself, or use the whole photo.');
+    setView({ scanView: 'photo' });
+  };
+  return (
+    <Panel
+      name="Scan"
+      footer={
+        <button className="btn primary wide" onClick={() => void goTo('lines')}>
+          Find the lines
+        </button>
+      }
+    >
+      <Section title="Page">
+        <Segments
+          label="Show"
+          value={view}
+          onChange={(scanView) => setView({ scanView })}
+          options={[
+            { value: 'photo', label: 'Photo', hint: 'Your photo with its corner handles' },
+            { value: 'page', label: 'Corrected page' },
+          ]}
+        />
+        <div className="buttons">
+          <button className="btn" onClick={() => void find()}>
+            <ScanLine size={14} />
+            Find edges
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              setGeometry({ quad: null }, 'Use whole photo');
+              setView({ scanView: 'photo' });
+            }}
+          >
+            <Maximize size={14} />
+            Whole photo
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              setGeometry({ turns: (geometry.turns + 3) % 4 }, 'Turn left');
+              setView({ scanView: 'page' });
+            }}
+          >
+            <RotateCcw size={14} />
+            Turn left
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              setGeometry({ turns: (geometry.turns + 1) % 4 }, 'Turn right');
+              setView({ scanView: 'page' });
+            }}
+          >
+            <RotateCw size={14} />
+            Turn right
+          </button>
+        </div>
+        <Slider
+          label="Straighten"
+          value={geometry.straighten}
+          min={-15}
+          max={15}
+          step={0.1}
+          unit="°"
+          onChange={(straighten) => {
+            setGeometry({ straighten }, 'Straighten', 'straighten');
+            setView({ scanView: 'page' });
+          }}
+          onEnd={endMerge}
+        />
+      </Section>
+      <Section title="Light and paper">
+        <label className="field">
+          <span>Start from</span>
+          <select
+            className="select"
+            value={preset?.name ?? ''}
+            onChange={(e) => {
+              const p = TONE_PRESETS.find((q) => q.name === e.target.value);
+              if (p) {
+                setTone(p.tone, `Preset: ${p.name}`);
+                endMerge();
+              }
+            }}
+          >
+            {!preset && <option value="">Your own settings</option>}
+            {TONE_PRESETS.map((p) => (
+              <option key={p.name}>{p.name}</option>
+            ))}
+          </select>
+        </label>
+        <Slider label="Even out shadows" hint="Divides out uneven light across the page" {...tones('shadows')} />
+        <Slider label="Clear paper" hint="Pushes grey paper towards white. Too much can lift faint lines." {...tones('background')} />
+        <Slider label="Protect faint marks" hint="Holds back every cleaning step where the pencil is light" {...tones('detail')} />
+        <Slider label="Neutral white" hint="Takes out yellow or blue paper tint" {...tones('whiteBalance')} />
+      </Section>
+      <Section title="Tone" open={false}>
+        <Slider label="Exposure" min={-100} {...tones('exposure')} />
+        <Slider label="Brightness" min={-100} {...tones('brightness')} />
+        <Slider label="Contrast" min={-100} {...tones('contrast')} />
+        <Slider label="White threshold" hint="Everything lighter than this becomes white" {...tones('threshold')} />
+        <Switch
+          label="Greyscale"
+          checked={tone.grayscale}
+          onChange={(grayscale) => {
+            setTone({ grayscale });
+            endMerge();
+          }}
+        />
+        <Switch
+          label="Invert"
+          hint="For white lines on dark paper"
+          checked={tone.invert}
+          onChange={(invert) => {
+            setTone({ invert });
+            endMerge();
+          }}
+        />
+      </Section>
+      <Section title="Grain" open={false}>
+        <Slider label="Camera noise" hint="Smooths speckle without softening edges" {...tones('noise')} />
+        <Slider label="Paper texture" hint="Smooths the tooth of the paper between lines" {...tones('texture')} />
+      </Section>
+    </Panel>
+  );
+}
+
+const MODES: { id: ExtractMode; name: string; about: string }[] = [
+  { id: 'pencil', name: 'Pencil sketch', about: 'Follows soft, grainy lines and keeps their tone' },
+  { id: 'ink', name: 'Ink drawing', about: 'Dark lines; filled areas become shapes' },
+  { id: 'fine', name: 'Fine line art', about: 'Hairlines and small detail, hardly any blending' },
+  { id: 'technical', name: 'Technical drawing', about: 'Straight runs and corners, fewer stray marks' },
+  { id: 'rough', name: 'Rough concept', about: 'Blends repeated passes into fewer lines' },
+  { id: 'custom', name: 'Custom', about: 'Your own settings' },
+];
+
+export function LinesPanel() {
+  const doc = useDoc(),
+    scan = doc.scan!,
+    p = scan.extract,
+    stats = scan.stats;
+  const busy = useEditor((s) => !!s.busy);
+  const tune = (key: keyof ExtractParams) => ({ value: p[key] as number, onChange: (v: number) => setExtract({ [key]: v, mode: 'custom' }), onEnd: endMerge });
+  const centre = p.strategy === 'centerline';
+  return (
+    <Panel
+      name="Lines"
+      footer={
+        <>
+          <button className="btn primary wide" disabled={busy || !stats} onClick={() => void goTo('refine')}>
+            Refine these lines
+          </button>
+          <button className="btn quiet wide" onClick={cleanScan}>
+            <Eraser size={14} />
+            Rub marks off the scan
+          </button>
+        </>
+      }
+    >
+      <Section title="Kind of drawing">
+        <div className="modes" role="radiogroup" aria-label="Kind of drawing">
+          {MODES.map((m) => (
+            <label key={m.id}>
+              <input
+                type="radio"
+                name="mode"
+                checked={p.mode === m.id}
+                onChange={() => {
+                  setExtract({ mode: m.id, ...(m.id === 'custom' ? {} : EXTRACT_MODES[m.id]) }, `Mode: ${m.name}`);
+                  endMerge();
+                }}
+              />
+              <b>{m.name}</b>
+              <small>{m.about}</small>
+            </label>
+          ))}
+        </div>
+      </Section>
+      <Section title="Turn ink into">
+        <Segments
+          label="Turn ink into"
+          value={p.strategy}
+          onChange={(strategy) => {
+            setExtract({ strategy });
+            endMerge();
+          }}
+          options={[
+            { value: 'centerline', label: 'Strokes' },
+            { value: 'outline', label: 'Shapes' },
+          ]}
+        />
+        <p className="note">
+          {centre
+            ? 'Finds the middle of every line and its thickness, so you can bend and restyle it like a stroke you drew.'
+            : 'Follows both edges of the ink. Best for bold brushwork, silhouettes and logos.'}
+        </p>
+      </Section>
+      <Section title="What counts as a line">
+        <Slider label="Sensitivity" hint="Higher picks up lighter marks" {...tune('sensitivity')} />
+        <Slider label="Follow fading lines" hint="How far a line is followed as it gets fainter" {...tune('faint')} />
+        <Slider label="Blend passes" hint="Merges pencil grain and lines drawn over each other" {...tune('blend')} />
+        <Slider label="Ignore specks" hint="Skips dust and small dots" {...tune('specks')} />
+        {centre && (
+          <>
+            <Slider label="Shortest line" hint="Drops lines shorter than this" {...tune('minLength')} />
+            <Slider label="Trim side twigs" hint="Removes tiny branches along a line" {...tune('spurs')} />
+            <Switch
+              label="Follow through crossings"
+              hint="Two lines that cross stay two lines"
+              checked={p.joinCrossings}
+              onChange={(joinCrossings) => {
+                setExtract({ joinCrossings, mode: 'custom' });
+                endMerge();
+              }}
+            />
+            <Switch
+              label="Fill solid areas"
+              hint="Inked-in areas become shapes"
+              checked={p.solidAreas}
+              onChange={(solidAreas) => {
+                setExtract({ solidAreas, mode: 'custom' });
+                endMerge();
+              }}
+            />
+            <Switch
+              label="Keep pencil tone"
+              hint="Pale lines stay pale"
+              checked={p.keepTone}
+              onChange={(keepTone) => {
+                setExtract({ keepTone, mode: 'custom' });
+                endMerge();
+              }}
+            />
+          </>
+        )}
+      </Section>
+      {stats && (
+        <Section title="Found">
+          <dl className="facts num">
+            <dt>Strokes</dt>
+            <dd>{stats.strokes}</dd>
+            <dt>Filled shapes</dt>
+            <dd>{stats.shapes}</dd>
+            <dt>Crossings and joints</dt>
+            <dd>{stats.junctions}</dd>
+            {centre && (
+              <>
+                <dt>Usual thickness</dt>
+                <dd>{stats.medianWidth.toFixed(1)} px</dd>
+              </>
+            )}
+            <dt>Specks ignored</dt>
+            <dd>{stats.specksRemoved}</dd>
+          </dl>
+          <button className="btn" onClick={() => void extractLines(true)}>
+            Trace again
+          </button>
+        </Section>
+      )}
+    </Panel>
+  );
+}
+
+function RefineSliders({ p, set }: { p: RefineParams; set: (q: Partial<RefineParams>) => void }) {
+  const unit = pixelUnit(useDoc().width, useDoc().height);
+  const tune = (key: keyof RefineParams) => ({ value: p[key] as number, onChange: (v: number) => set({ [key]: v }), onEnd: endMerge });
+  return (
+    <>
+      <Slider label="Correction strength" hint="How much hand tremor is removed. 0 keeps the traced line." {...tune('strength')} />
+      <Slider label="Keep small shapes" hint="Protects deliberate bumps, curls and dents" {...tune('detail')} />
+      <Slider label="Keep corners" hint="Higher keeps gentler corners sharp" {...tune('corners')} />
+      <Slider
+        label="Furthest move, px"
+        hint="No point ever moves further than this"
+        {...tune('maxDisplacement')}
+        min={0.2}
+        max={Math.round(16 * unit)}
+        step={0.1}
+      />
+      <Slider label="Curve flow" hint="How long a wobble can be and still be smoothed" {...tune('smoothness')} />
+      <Slider label="Fewer points" hint="Simpler curves are easier to edit" {...tune('simplify')} />
+    </>
+  );
+}
+
+export function RefinePanel() {
+  const doc = useDoc(),
+    scan = doc.scan!,
+    p = scan.refine,
+    m = scan.metrics;
+  const unit = pixelUnit(doc.width, doc.height);
+  const refined = objectsOfRole(doc, 'refined');
+  return (
+    <Panel
+      name="Refine"
+      footer={
+        <button className="btn primary wide" onClick={() => void goTo('draw')}>
+          Draw on it
+        </button>
+      }
+    >
+      <Section title="Correction">
+        <RefineSliders p={p} set={setRefine} />
+        <button
+          className="btn"
+          onClick={() => {
+            setRefine(refineDefaultsFor(doc.width, doc.height), 'Reset correction');
+            endMerge();
+          }}
+        >
+          Reset to defaults
+        </button>
+      </Section>
+      <Section title="Thickness">
+        <Segments
+          label="Line thickness"
+          value={p.widthMode}
+          onChange={(widthMode) => {
+            setRefine({ widthMode });
+            endMerge();
+          }}
+          options={[
+            { value: 'original', label: 'As drawn' },
+            { value: 'uniform', label: 'All the same' },
+          ]}
+        />
+        {p.widthMode === 'original' ? (
+          <>
+            <Slider
+              label="Even out"
+              hint="Softens accidental thick and thin spots"
+              value={p.widthConsistency}
+              onChange={(widthConsistency) => setRefine({ widthConsistency })}
+              onEnd={endMerge}
+            />
+            <Slider
+              label="Scale"
+              value={p.widthScale}
+              min={0.2}
+              max={3}
+              step={0.05}
+              unit="×"
+              onChange={(widthScale) => setRefine({ widthScale })}
+              onEnd={endMerge}
+            />
+          </>
+        ) : (
+          <Slider
+            label="Thickness, px"
+            value={p.uniformWidth}
+            min={0.5}
+            max={Math.round(24 * unit)}
+            step={0.1}
+            onChange={(uniformWidth) => setRefine({ uniformWidth })}
+            onEnd={endMerge}
+          />
+        )}
+      </Section>
+      <Section title="Small gaps">
+        <Switch
+          label="Join accidental gaps"
+          hint="Only where direction, distance and thickness agree"
+          checked={p.gaps}
+          onChange={(gaps) => {
+            setRefine({ gaps });
+            endMerge();
+          }}
+        />
+        <Slider
+          label="Widest gap, px"
+          disabled={!p.gaps}
+          value={p.maxGap}
+          min={2}
+          max={Math.round(60 * unit)}
+          onChange={(maxGap) => setRefine({ maxGap })}
+          onEnd={endMerge}
+        />
+        <Slider
+          label="Readiness to join"
+          hint="Higher joins on weaker evidence"
+          disabled={!p.gaps}
+          value={p.gapSensitivity}
+          onChange={(gapSensitivity) => setRefine({ gapSensitivity })}
+          onEnd={endMerge}
+        />
+      </Section>
+      {m && (
+        <Section title="What changed">
+          <dl className="facts num">
+            <dt>Average move</dt>
+            <dd>{m.meanDisplacement.toFixed(2)} px</dd>
+            <dt>Largest move</dt>
+            <dd>{m.maxDisplacement.toFixed(1)} px</dd>
+            <dt>Corners kept</dt>
+            <dd>
+              {m.cornersAfter} of {m.cornersBefore}
+            </dd>
+            <dt>Wobble left</dt>
+            <dd>{Math.round(m.roughness * 100)}%</dd>
+            <dt>Gaps joined</dt>
+            <dd>{scan.gapsJoined}</dd>
+            <dt>Editing points</dt>
+            <dd>
+              {countNodes(objectsOfRole(doc, 'extracted'))} → {countNodes(refined)}
+            </dd>
+          </dl>
+          <button className="btn" onClick={() => setView({ compare: 'moved' })}>
+            Show where lines moved
+          </button>
+        </Section>
+      )}
+    </Panel>
+  );
+}
+
+const INKS = ['#1c1b1a', '#5b5a57', '#ffffff', '#b5452c', '#d9902f', '#4c7a4a', '#1f86ad', '#3d4d8a', '#7a4a7d'];
+function ColorRow({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="color-row">
+      <span className="swatch" style={{ background: value }} data-tip="Any colour">
+        <input type="color" aria-label="Colour" value={value} onChange={(e) => onChange(e.target.value)} onBlur={endMerge} />
+      </span>
+      <div className="palette">
+        {INKS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            style={{ background: c }}
+            aria-label={`Colour ${c}`}
+            aria-pressed={c === value}
+            onClick={() => {
+              onChange(c);
+              endMerge();
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SelectionPanel() {
+  const doc = useDoc(),
+    selection = useEditor((s) => s.selection),
+    nodes = useEditor((s) => s.nodes),
+    tool = useEditor((s) => s.tool);
+  const chosen = selectedObjects(),
+    [own, setOwn] = useState<RefineParams>(() => doc.scan?.refine ?? refineDefaultsFor(doc.width, doc.height));
+  const first = chosen[0];
+  if (!first || !selection.size) return null;
+  const strokes = chosen.filter((o) => o.kind === 'stroke');
+  const flip = (sx: number, sy: number) => {
+    const b = selectionBox();
+    if (b) editSelected('Flip', (o) => ({ ...transformObject(o, scaling(sx, sy, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), false), edited: true }));
+  };
+  const snap = (shape: SnapShape) =>
+    editSelected('Make geometric', (o) => (o.kind === 'stroke' ? { ...o, edited: true, paths: o.paths.map((p) => snapPath(p, shape)) } : o));
+  return (
+    <>
+      <Section title={chosen.length > 1 ? `${chosen.length} strokes selected` : first.kind === 'shape' ? 'Selected shape' : 'Selected stroke'}>
+        <ColorRow value={first.color} onChange={(color) => editSelected('Colour', (o) => ({ ...o, color }), 'color')} />
+        {strokes.length > 0 && (
+          <Slider
+            label="Thickness, px"
+            value={averageWidth(strokes[0]!)}
+            min={0.2}
+            max={60}
+            step={0.1}
+            onChange={(w) => editSelected('Thickness', (o) => (o.kind === 'stroke' ? { ...setObjectWidth(o, w), edited: true } : o), 'width')}
+            onEnd={endMerge}
+          />
+        )}
+        <Slider
+          label="Opacity"
+          value={first.opacity * 100}
+          onChange={(v) => editSelected('Opacity', (o) => ({ ...o, opacity: v / 100 }), 'opacity')}
+          onEnd={endMerge}
+        />
+        <div style={{ display: 'flex', gap: 2, margin: '0 -6px' }}>
+          <IconButton label="Duplicate" keys="Mod+D" onClick={duplicateSelected}>
+            <Copy size={16} />
+          </IconButton>
+          <IconButton label="Flip left to right" onClick={() => flip(-1, 1)}>
+            <FlipHorizontal2 size={16} />
+          </IconButton>
+          <IconButton label="Flip top to bottom" onClick={() => flip(1, -1)}>
+            <FlipVertical2 size={16} />
+          </IconButton>
+          <IconButton
+            label="Lock"
+            onClick={() => {
+              editSelected('Lock', (o) => ({ ...o, locked: true }));
+              useEditor.setState({ selection: new Set() });
+            }}
+          >
+            <Lock size={16} />
+          </IconButton>
+          {chosen.some((o) => o.raw?.length && o.origin === 'scan') && (
+            <IconButton label="Back to the traced line" onClick={restoreSelection}>
+              <Undo2 size={16} />
+            </IconButton>
+          )}
+          <IconButton label="Delete" keys="Delete" onClick={deleteSelected}>
+            <Trash2 size={16} />
+          </IconButton>
+        </div>
+      </Section>
+      {tool === 'node' && chosen.length === 1 && (
+        <Section title="Points">
+          <div className="buttons">
+            <button className="btn" onClick={addPoints}>
+              <Plus size={14} />
+              Add
+            </button>
+            <button className="btn" disabled={!nodes.length} onClick={removePoints}>
+              <Minus size={14} />
+              Remove
+            </button>
+          </div>
+          <button className="btn" disabled={!nodes.length} onClick={toggleCorner}>
+            <CornerUpRight size={14} />
+            Corner or smooth
+          </button>
+          <p className="note">Double-click the line to add a point there. Drag a round handle to bend the curve; hold Alt to move one side only.</p>
+        </Section>
+      )}
+      <Section title="Refine selection" open={false}>
+        <RefineSliders p={own} set={(q) => setOwn({ ...own, ...q })} />
+        <button className="btn" onClick={() => refineSelection(own)}>
+          Apply to selection
+        </button>
+      </Section>
+      {strokes.length > 0 && (
+        <Section title="Make geometric" open={false}>
+          <p className="note">Replaces your line with a perfect form. TrueStroke never does this by itself.</p>
+          <div className="buttons">
+            {(['line', 'arc', 'circle', 'ellipse', 'rectangle'] as const).map((s) => (
+              <button key={s} className="btn" onClick={() => snap(s)}>
+                {{ line: 'Straight line', arc: 'Arc', circle: 'Circle', ellipse: 'Ellipse', rectangle: 'Rectangle' }[s]}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
+const SIZED = { pencil: 'Pencil', pen: 'Pen', brush: 'Brush', eraser: 'Eraser', path: 'Curve', line: 'Line', rect: 'Rectangle', ellipse: 'Ellipse' } as const;
+
+export function DrawPanel() {
+  const doc = useDoc(),
+    { tool, tools, view, selection } = useEditor();
+  const sized = tool in SIZED ? (tool as keyof typeof SIZED) : null;
+  const key = tool === 'pencil' || tool === 'brush' || tool === 'eraser' ? tool : 'pen';
+  return (
+    <Panel name="Draw">
+      {selection.size > 0 && <SelectionPanel key={[...selection].slice(0, 3).join()} />}
+      {sized && (
+        <Section title={SIZED[sized]}>
+          {tool !== 'eraser' && <ColorRow value={tools.color} onChange={(color) => setTools({ color })} />}
+          <Slider label="Size, px" value={tools[key]} min={0.5} max={tool === 'eraser' ? 200 : 80} step={0.5} onChange={(v) => setTools({ [key]: v })} />
+          {tool !== 'eraser' && <Slider label="Opacity" value={tools.opacity * 100} min={5} onChange={(v) => setTools({ opacity: v / 100 })} />}
+          {['pencil', 'pen', 'brush'].includes(tool) && (
+            <Slider label="Steady hand" hint="Calms new lines as you draw them" value={tools.steady} onChange={(steady) => setTools({ steady })} />
+          )}
+          {tool === 'path' && <p className="note">Click to place points, drag to bend. Click the first point to close the curve, or press Enter to finish.</p>}
+        </Section>
+      )}
+      {!sized && !selection.size && (
+        <Section title="Nothing selected">
+          <p className="note">
+            {tool === 'node' ? 'Click a line to see its points.' : 'Click a line to change it, drag across several, or pick a drawing tool.'}
+          </p>
+        </Section>
+      )}
+      {doc.scan && (
+        <Section title="Original underneath">
+          <Segments
+            label="Original underneath"
+            value={view.reference}
+            onChange={(reference) => setView({ reference })}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'blue', label: 'Blue pencil', hint: 'Your drawing in light blue, like an animator’s underdrawing' },
+              { value: 'photo', label: 'Photo' },
+            ]}
+          />
+          <Slider
+            label="Strength"
+            value={view.referenceOpacity * 100}
+            min={5}
+            disabled={view.reference === 'off'}
+            onChange={(v) => setView({ referenceOpacity: v / 100 })}
+          />
+        </Section>
+      )}
+      <Section title="Canvas" open={!doc.scan}>
+        <Segments
+          label="Canvas background"
+          value={doc.background === 'transparent' ? 'clear' : doc.background === '#ffffff' ? 'white' : doc.background === '#1d1f21' ? 'dark' : 'own'}
+          onChange={(v) =>
+            change('Canvas background', (d) => ({ ...d, background: { clear: 'transparent', white: '#ffffff', dark: '#1d1f21', own: '#f3ead8' }[v] }))
+          }
+          options={[
+            { value: 'white', label: 'White' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'clear', label: 'Clear' },
+            { value: 'own', label: 'Own' },
+          ]}
+        />
+        {doc.background !== 'transparent' && (
+          <ColorRow value={doc.background} onChange={(background) => change('Canvas background', (d) => ({ ...d, background }), 'background')} />
+        )}
+        <Switch label="Grid" checked={view.grid} onChange={(grid) => setView({ grid })} />
+      </Section>
+    </Panel>
+  );
+}

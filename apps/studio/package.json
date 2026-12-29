@@ -1,1 +1,21 @@
-{"name":"@truestroke/studio","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview --port 4173 --strictPort"},"dependencies":{"@fontsource-variable/instrument-sans":"^6.0.0","@truestroke/core":"1.0.0","@truestroke/project-format":"1.0.0","dexie":"^4.4.7","lucide-react":"^1.96.0","react":"^19.3.1","react-dom":"^19.3.1","zustand":"^5.1.1"}}
+{
+  "name": "@truestroke/studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@truestroke/core": "1.0.0",
+    "@truestroke/project-format": "1.0.0",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  }
+}

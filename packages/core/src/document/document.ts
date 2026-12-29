@@ -50,6 +50,9 @@ export interface ScanState {
   stats: ExtractStats | null;
   metrics: RefineMetrics | null;
   gapsJoined: number;
+  /** What the current lines were made from; a mismatch means they are out of date. */
+  extractKey: string | null;
+  refineKey: string | null;
 }
 
 export interface TrueStrokeDocument {

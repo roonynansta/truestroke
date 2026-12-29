@@ -163,18 +163,16 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     if (!isObj(v) || !Array.isArray(v.nodes)) return null;
     nodes += v.nodes.length;
     if (nodes > LIMITS.nodes) throw bad('it holds too many points');
-    const list = v.nodes
-      .filter(isObj)
-      .map((q) => ({
-        x: num(q.x, 0),
-        y: num(q.y, 0),
-        w: num(q.w, 1, 0, 5000),
-        inX: num(q.inX, 0),
-        inY: num(q.inY, 0),
-        outX: num(q.outX, 0),
-        outY: num(q.outY, 0),
-        corner: q.corner === true,
-      }));
+    const list = v.nodes.filter(isObj).map((q) => ({
+      x: num(q.x, 0),
+      y: num(q.y, 0),
+      w: num(q.w, 1, 0, 5000),
+      inX: num(q.inX, 0),
+      inY: num(q.inY, 0),
+      outX: num(q.outX, 0),
+      outY: num(q.outY, 0),
+      corner: q.corner === true,
+    }));
     return list.length ? { nodes: list, closed: v.closed === true } : null;
   };
   const object = (v: unknown): VectorObject | null => {
@@ -272,6 +270,8 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       stats: isObj(s.stats) ? (numbers(s.stats) as never) : null,
       metrics: isObj(s.metrics) ? (numbers(s.metrics) as never) : null,
       gapsJoined: num(s.gapsJoined, 0),
+      extractKey: typeof s.extractKey === 'string' ? s.extractKey.slice(0, 1000) : null,
+      refineKey: typeof s.refineKey === 'string' ? s.refineKey.slice(0, 1000) : null,
     };
   }
   return doc;
