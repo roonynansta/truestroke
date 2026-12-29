@@ -29,7 +29,7 @@
   --border-strong: #43474c;
   --text: #eae8e3;
   --muted: #a5a39d;
-  --faint: #7f7e79;
+  --faint: #8b8a85;
   --accent: #8fd0ea;
   --accent-ink: #1f86ad;
   --accent-soft: rgba(143, 208, 234, 0.14);
@@ -50,7 +50,7 @@
   --border-strong: #bbb6aa;
   --text: #22211e;
   --muted: #5f5d56;
-  --faint: #7a776f;
+  --faint: #6e6b63;
   --accent: #1b7397;
   --accent-ink: #1b7397;
   --accent-soft: rgba(27, 115, 151, 0.12);
@@ -100,6 +100,10 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+a {
+  color: inherit;
+  text-underline-offset: 2px;
 }
 button {
   background: none;

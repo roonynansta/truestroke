@@ -350,7 +350,10 @@ export function SettingsDialog() {
       </div>
       <p className="note">
         TrueStroke Studio 1.0 by DS Studio. Your drawings are processed on this device and never uploaded. It uses image processing and geometry, not generative
-        AI.
+        AI.{' '}
+        <a href="./third-party-licenses.txt" target="_blank" rel="noreferrer">
+          Open-source licences
+        </a>
       </p>
     </Dialog>
   );

@@ -1,0 +1,131 @@
+<p align="center"><img src="apps/studio/public/icons/icon.svg" width="88" alt="" /></p>
+
+<h1 align="center">TrueStroke Studio</h1>
+<p align="center"><strong>Your art. Your lines. Refined, not regenerated.</strong></p>
+
+TrueStroke turns a photo of a drawing on paper into clean strokes you can edit. It finds the lines you drew, steadies the small tremors of a hand, and leaves the drawing itself alone. It runs in the browser, works offline, and never sends your art anywhere.
+
+![A tilted phone photo of a cat drawing on a table, and the clean strokes made from it](docs/media/before-after-angled-cat.jpg)
+![A brush drawing of a fish, and the strokes made from it](docs/media/before-after-brush-fish.jpg)
+![A hatched pear, and the strokes made from it](docs/media/before-after-hatched-pear.jpg)
+
+_Left: input. Right: what the engine in this repository made from it with its default settings. The inputs are computer-made test drawings, not real photographs; see [Test drawings](tests/fixtures/README.md)._
+
+<!-- SCREENSHOTS -->
+
+## What it is for
+
+Artists who draw on paper usually have two choices: trace everything again by hand, or give the drawing to an image generator that returns a different one. TrueStroke is a third way.
+
+- **It measures, it does not imagine.** There is no generative AI. Every stroke starts from ink that is in your photo.
+- **It is careful with shape.** A lopsided head stays lopsided. Corners stay corners. A circle you drew is never swapped for a perfect one.
+- **Nothing is lost.** The photo you import is kept byte for byte, every step can be undone, and every setting can be changed later.
+- **You are the judge.** Compare with the original at any time, or have the canvas show how far each line moved.
+
+## Features
+
+| Step        | What you can do                                                                                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scan**    | Import JPG, PNG, WebP or BMP, take a photo, drop or paste. The page is found and straightened; drag the corners to crop or correct it by hand. Rotate, even out shadows, whiten the paper, adjust exposure and contrast, reduce noise |
+| **Lines**   | Modes for pencil, ink, technical, fine and rough drawings, or your own settings. Centre lines with thickness, or filled outlines                                                                                                      |
+| **Refine**  | Strength, detail, corners, smoothness, furthest movement, number of points, thickness, and which breaks to join                                                                                                                       |
+| **Draw**    | Pencil, pen, brush, eraser, curve, line, rectangle, ellipse; select, lasso, scale, rotate, edit points, colour picker; pressure from a stylus                                                                                         |
+| **Layers**  | Original, corrected page, extracted lines, refined strokes and your own; hide, lock, fade, reorder, duplicate; paint layers with a real eraser                                                                                        |
+| **Compare** | Slider or side by side between photo, scan, lines and result; your drawing in faint blue under the new lines; and a map of how far every line moved                                                                                   |
+| **Keep**    | Saves by itself in the browser, with a gallery, search and project files                                                                                                                                                              |
+| **Export**  | PNG, JPG, WebP, SVG, PDF and `.truestroke`                                                                                                                                                                                            |
+
+It installs like an app, works offline after the first visit, has a dark and a light theme, and is laid out for desktop, tablet and phone.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm ci
+npm run dev
+```
+
+Then open the address it prints. To make the version you would put on a web host:
+
+```bash
+npm run build     # writes apps/studio/dist
+npm run preview   # serves that folder on your computer
+```
+
+The build is a folder of static files. [Deployment](docs/DEPLOYMENT.md) covers GitHub Pages, Netlify, Cloudflare Pages and Vercel.
+
+## Test it
+
+```bash
+npm run typecheck
+npm run lint
+npm test                      # engine, project files and the studio's logic
+npx playwright install        # once, downloads test browsers
+npm run test:e2e              # the built app in Chromium, Firefox and WebKit
+npm run bench                 # accuracy and speed
+```
+
+What each suite covers, and the latest real results, are in [Testing](docs/TESTING.md).
+
+## How it is put together
+
+```
+apps/studio               The app: React for panels, a canvas renderer for the art, a worker for the engine
+packages/core             The engine and the document model. Plain TypeScript, no DOM, no dependencies
+packages/project-format   Reading, checking and writing .truestroke files
+tests                     unit, integration, ui (jsdom with real canvas pixels), e2e (browsers)
+scripts                   Test drawings, benchmark, contact sheets
+```
+
+- [The engine](docs/ENGINE.md): how lines are found and refined, with measurements
+- [Architecture](docs/ARCHITECTURE.md): the app, its state, and why it is built this way
+- [Project file format](docs/PROJECT_FORMAT.md)
+- [Accessibility](docs/ACCESSIBILITY.md)
+
+## Files
+
+| In                                                 | Out                                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| JPG, PNG, WebP, BMP up to 80 MB, and `.truestroke` | PNG, WebP (with or without background), JPG, SVG with real curves, PDF with real curves, `.truestroke` |
+
+HEIC photos from an iPhone open only where the browser itself can read them, which today means Safari.
+
+## Offline and private
+
+After one visit the app is stored on the device and opens without a connection. Projects live in that browser's own storage: they are not backed up, not synced, and are deleted if you clear the browser's data. Export a project file to keep a copy.
+
+There is no server, account, analytics or tracking. The page's security policy only allows it to talk to the place it was loaded from, so your drawings cannot be sent elsewhere.
+
+## Known limits
+
+- **Real photographs are not measured yet.** Development used computer-made drawings. Expect to adjust settings on real ones.
+- **Soft shading, smudges and washes** are not lines. They come out as noise, as filled patches, or not at all.
+- **Lines drawn over each other several times** are blended into one or left as several, depending on the _Blend_ setting. The engine cannot know which pass you meant.
+- **Coloured drawings** are read by darkness. All extracted strokes start in one colour.
+- **Lined or squared paper** will have its lines traced along with yours.
+- **Crossings at a very small angle** can swap which line continues where.
+- **Very large photos** are worked on at up to 4096 px on the long side. The full original is still kept.
+- **Project files and settings stay on one device.** There is no cloud.
+
+More detail is in [The engine](docs/ENGINE.md#where-it-struggles).
+
+## Roadmap
+
+1. **Better strokes:** tell apart overlapping passes, and use stroke speed and direction cues at crossings
+2. **Local machine learning, only as an option:** a small model that runs on the device to separate shading, ruled paper and lines
+3. **Drawing feel:** tilt, pressure curves, more brushes
+4. **Tablet and desktop apps:** the same studio in a native shell such as Tauri
+5. **More formats:** DXF for technical drawings, layered PSD, OpenRaster
+6. **Plugins:** a stable interface for new extractors, brushes and exporters
+7. **Community:** a set of real drawings, shared by artists under a free licence, to measure against
+
+## Taking part
+
+See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md). Changes are listed in the [CHANGELOG](CHANGELOG.md).
+
+## Licence
+
+The MIT licence is **proposed** and has not been granted yet; see [LICENSE](LICENSE). The software TrueStroke builds on is listed in [Third-party licences](docs/THIRD_PARTY.md), and all of it is compatible with MIT.
+
+TrueStroke is made by DS Studio.

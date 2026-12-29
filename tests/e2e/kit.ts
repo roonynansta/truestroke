@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
 /** Every test also fails if the page logs an error or asks another server for anything. */
@@ -41,6 +42,17 @@ export async function blank(page: Page) {
   await button(page, /New blank drawing/).click();
   await button(page, 'Create').click();
   await expect(page.getByTestId('canvas')).toBeVisible();
+}
+
+/** Automated accessibility rules (axe), colour contrast included. */
+export async function accessible(page: Page) {
+  await page.evaluate(readFileSync('node_modules/axe-core/axe.min.js', 'utf8'));
+  const found = await page.evaluate(async () => {
+    const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+    const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+    return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 100)).join(' | ')}`);
+  });
+  expect(found).toEqual([]);
 }
 
 /** Drags across the canvas; points are fractions of the visible canvas. */

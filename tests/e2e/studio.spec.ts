@@ -1,4 +1,4 @@
-import { blank, button, download, drag, draw, expect, importPhoto, refine, SAMPLE, strokeCount, test, trace } from './kit';
+import { accessible, blank, button, download, drag, draw, expect, importPhoto, refine, SAMPLE, strokeCount, test, trace } from './kit';
 
 test('home screen offers every way to start', async ({ page }) => {
   await page.goto('./');
@@ -193,7 +193,7 @@ test('unsaved work comes back after a crash', async ({ page, context }) => {
   const again = await context.newPage();
   await again.goto('./');
   await button(again, 'Open Untitled drawing').click();
-  await expect(again.locator('.status')).toContainText('1 strokes');
+  await expect(again.locator('.status')).toContainText('1 stroke');
 });
 
 test('dialogs trap focus, close with Escape and return', async ({ page }) => {
@@ -213,6 +213,27 @@ test('dialogs trap focus, close with Escape and return', async ({ page }) => {
   await expect(d).toHaveCount(0);
   await expect(s).toBeFocused();
 });
+
+for (const theme of ['Dark', 'Light'])
+  test(`passes automated accessibility rules, ${theme.toLowerCase()} theme`, async ({ page }) => {
+    await page.goto('./');
+    await button(page, 'Settings').click();
+    await page.getByText(theme, { exact: true }).click();
+    await accessible(page);
+    await page.keyboard.press('Escape');
+    await accessible(page);
+    await page.locator('#photo-input').setInputFiles(SAMPLE('cat-angled'));
+    await expect(page.getByRole('navigation', { name: 'Steps' })).toBeVisible({ timeout: 20_000 });
+    await accessible(page);
+    await trace(page);
+    await accessible(page);
+    await refine(page);
+    await accessible(page);
+    await draw(page);
+    await accessible(page);
+    await button(page, 'Export').click();
+    await accessible(page);
+  });
 
 test('every control has a name', async ({ page }) => {
   await importPhoto(page);

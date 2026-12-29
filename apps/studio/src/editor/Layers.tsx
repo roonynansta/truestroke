@@ -61,7 +61,7 @@ export function Layers() {
   };
   return (
     <section className="layers" aria-label="Layers">
-      <header className="layers-head">
+      <div className="layers-head">
         <span>Layers</span>
         <Menu label="Add layer" icon={<Plus size={16} />} small>
           <MenuItem icon={<Spline size={15} />} onClick={() => change('Add layer', (d) => addLayer(d, vectorLayer(`Layer ${n + 1}`), d.activeLayer))}>
@@ -101,7 +101,7 @@ export function Layers() {
             Delete
           </MenuItem>
         </Menu>
-      </header>
+      </div>
       <ul className="layer-list">
         {[...doc.layers].reverse().map((l) => (
           <li

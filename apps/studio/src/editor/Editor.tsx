@@ -358,7 +358,13 @@ function Status() {
         </span>
       )}
       {stage !== 'scan' && (
-        <span>{refined ? `${refined.length} lines, ${countNodes(refined)} points` : selection.size ? `${selection.size} selected` : `${count} strokes`}</span>
+        <span>
+          {refined
+            ? `${refined.length} lines, ${countNodes(refined)} points`
+            : selection.size
+              ? `${selection.size} selected`
+              : `${count} ${count === 1 ? 'stroke' : 'strokes'}`}
+        </span>
       )}
       <span>
         {busy
@@ -385,7 +391,11 @@ export function Editor() {
           <Steps />
         </div>
       )}
-      {stage === 'draw' && (view.panel || phone) && <Rail />}
+      {stage === 'draw' && (view.panel || phone) && (
+        <section aria-label="Drawing tools" style={{ display: 'contents' }}>
+          <Rail />
+        </section>
+      )}
       <Stage />
       <Side />
       <Status />

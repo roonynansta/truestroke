@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0 - not released yet
+
+The first version.
+
+- Import a photo, find and straighten the page, even out light and clean the paper
+- Turn pencil and ink lines into strokes with thickness, and dark areas into shapes
+- Steady the lines without changing the drawing, with every setting open to change
+- Join accidental breaks, and leave wide ones open
+- Draw, select, edit points, erase, and work in layers with full undo
+- Compare the original, the scan, the lines and the result
+- Save in the browser, open and write `.truestroke` files
+- Export PNG, JPG, WebP, SVG and PDF
+- Work offline and install as an app

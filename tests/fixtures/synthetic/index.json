@@ -1,0 +1,74 @@
+[
+  {
+    "file": "01-asymmetric-head.png",
+    "title": "Asymmetric head",
+    "kind": "synthetic",
+    "paper": "pencil"
+  },
+  {
+    "file": "02-cartoon-face.png",
+    "title": "Cartoon face",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "03-fine-pencil.png",
+    "title": "Leafy sprig",
+    "kind": "synthetic",
+    "paper": "pencil"
+  },
+  {
+    "file": "04-thick-ink.png",
+    "title": "Brush-ink fish",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "05-technical.png",
+    "title": "Bracket sketch",
+    "kind": "synthetic",
+    "paper": "pencil"
+  },
+  {
+    "file": "06-crosshatch.png",
+    "title": "Hatched pear",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "07-intentional-gaps.png",
+    "title": "Intentional gaps",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "08-accidental-gaps.png",
+    "title": "Accidental gaps",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "09-uneven-light.png",
+    "title": "Cat, uneven light",
+    "kind": "synthetic",
+    "paper": "pencil"
+  },
+  {
+    "file": "10-angled-photo.png",
+    "title": "Cat, photographed at an angle",
+    "kind": "synthetic",
+    "paper": "pencil"
+  },
+  {
+    "file": "11-variable-width.png",
+    "title": "Pressure curls",
+    "kind": "synthetic",
+    "paper": "ink"
+  },
+  {
+    "file": "12-overlapping.png",
+    "title": "Overlapping passes",
+    "kind": "synthetic",
+    "paper": "pencil"
+  }
+]

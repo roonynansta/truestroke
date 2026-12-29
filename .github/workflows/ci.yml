@@ -22,6 +22,7 @@ jobs:
       - run: npx vitest run --project core
       - run: npx vitest run --project ui
       - run: npm run build
+      - run: npm run check-build
       - uses: actions/upload-artifact@v4
         with: { name: truestroke-studio, path: apps/studio/dist, retention-days: 14 }
   browsers:
