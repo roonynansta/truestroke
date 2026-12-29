@@ -255,6 +255,11 @@ function drawGrid(ctx: Ctx, d: TrueStrokeDocument, v: Viewport, dpr: number): vo
 
 export const HANDLE = 4;
 export const ROTATE_GAP = 22;
+/** Space between the artwork and its selection frame, so handles never sit on a thin line. */
+export const FRAME = 7;
+/** Side handles are left out where the frame is too small to tell them apart. */
+export const showHandle = (fx: number, fy: number, w: number, h: number): boolean =>
+  (fx !== 0.5 && fy !== 0.5) || (Math.min(w, h) > 30 && (fx === 0.5 ? w : h) > 44);
 /** The eight resize handles, as fractions of the selection box. */
 export const HANDLES = [
   [0, 0],
@@ -342,10 +347,10 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
   } else if (chosen.length && s.tool === 'select') {
     const b = selectionBox();
     if (b) {
-      const x = b.x * v.zoom + v.x,
-        y = b.y * v.zoom + v.y,
-        w = b.width * v.zoom,
-        h = b.height * v.zoom;
+      const x = b.x * v.zoom + v.x - FRAME,
+        y = b.y * v.zoom + v.y - FRAME,
+        w = b.width * v.zoom + FRAME * 2,
+        h = b.height * v.zoom + FRAME * 2;
       ctx.strokeStyle = c.accentInk;
       ctx.globalAlpha = 0.7;
       ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
@@ -359,7 +364,7 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.stroke();
-      for (const [fx, fy] of HANDLES) square(x + w * fx, y + h * fy, HANDLE, '#ffffff');
+      for (const [fx, fy] of HANDLES) if (showHandle(fx, fy, w, h)) square(x + w * fx, y + h * fy, HANDLE, '#ffffff');
     }
   }
   if (overlay.marquee) {

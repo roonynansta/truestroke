@@ -28,7 +28,7 @@ import { onAssetReady } from '../state/assets';
 import type { NodeRef, Tool } from '../state/editor';
 import { addStroke, change, currentDoc, drawingLayer, select, selectedObjects, setTool, setTools, useEditor } from '../state/editor';
 import type { Overlay } from './render';
-import { HANDLES, readColors, render, ROTATE_GAP, sceneSize, selectionBox } from './render';
+import { FRAME, HANDLES, readColors, render, ROTATE_GAP, sceneSize, selectionBox, showHandle } from './render';
 import { MAX_ZOOM, MIN_ZOOM, toCanvas, useViewport } from './viewport';
 
 const ed = useEditor.getState,
@@ -606,13 +606,14 @@ export class CanvasController {
     const b = ed().selection.size ? selectionBox() : null;
     if (!b) return null;
     const v = useViewport.getState(),
-      x = b.x * v.zoom + v.x,
-      y = b.y * v.zoom + v.y,
-      w = b.width * v.zoom,
-      h = b.height * v.zoom,
+      x = b.x * v.zoom + v.x - FRAME,
+      y = b.y * v.zoom + v.y - FRAME,
+      w = b.width * v.zoom + FRAME * 2,
+      h = b.height * v.zoom + FRAME * 2,
       reach = matchMedia('(pointer: coarse)').matches ? 16 : 8;
     if (Math.hypot(at.x - x - w / 2, at.y - y + ROTATE_GAP) < reach) return 'rotate';
-    for (const [fx, fy] of HANDLES) if (Math.abs(at.x - x - w * fx) < reach && Math.abs(at.y - y - h * fy) < reach) return { fx, fy };
+    for (const [fx, fy] of HANDLES)
+      if (showHandle(fx, fy, w, h) && Math.abs(at.x - x - w * fx) < reach && Math.abs(at.y - y - h * fy) < reach) return { fx, fy };
     return null;
   }
 
@@ -682,14 +683,15 @@ export class CanvasController {
       const { fx, fy } = g.mode,
         ax = b.x + b.width * (1 - fx),
         ay = b.y + b.height * (1 - fy);
-      let sx = fx === 0.5 ? 1 : (p.x - ax) / ((fx ? 1 : -1) * Math.max(b.width, 0.01)),
-        sy = fy === 0.5 ? 1 : (p.y - ay) / ((fy ? 1 : -1) * Math.max(b.height, 0.01));
+      // Measured from where the handle was grabbed, so the artwork never jumps.
+      const hx = b.x + b.width * fx,
+        hy = b.y + b.height * fy,
+        qx = hx + p.x - g.from.x,
+        qy = hy + p.y - g.from.y;
+      let sx = fx === 0.5 || b.width < 1 ? 1 : (qx - ax) / (hx - ax),
+        sy = fy === 0.5 || b.height < 1 ? 1 : (qy - ay) / (hy - ay);
       // Corners keep proportions; Shift frees them.
-      if (fx !== 0.5 && fy !== 0.5 && !e.shiftKey) {
-        const k = Math.max(Math.abs(sx), Math.abs(sy));
-        sx = k * Math.sign(sx || 1);
-        sy = k * Math.sign(sy || 1);
-      }
+      if (fx !== 0.5 && fy !== 0.5 && !e.shiftKey) sx = sy = ((qx - ax) * (hx - ax) + (qy - ay) * (hy - ay)) / Math.max((hx - ax) ** 2 + (hy - ay) ** 2, 1e-6);
       const safe = (v: number) => (Math.abs(v) < 0.01 ? 0.01 * Math.sign(v || 1) : v);
       m = scaling(safe(sx), safe(sy), { x: ax, y: ay });
     }

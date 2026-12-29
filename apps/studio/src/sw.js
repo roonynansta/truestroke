@@ -1,4 +1,5 @@
 /* TrueStroke offline support. Caches the app itself; drawings are never touched by this file. */
+/* global __FILES__ */
 const CACHE = 'truestroke-__VERSION__';
 const FILES = __FILES__;
 

@@ -24,11 +24,16 @@
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
     "fixtures": "tsx scripts/make-fixtures.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "test:ui": "vitest run tests/ui"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.4",
@@ -38,6 +43,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
     "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.18",
