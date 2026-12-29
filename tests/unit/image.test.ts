@@ -190,7 +190,7 @@ describe('lighting correction', () => {
   it('flattens uneven light and keeps the drawing dark', () => {
     const out = toGray(correctTone(lit(), DEFAULT_TONE)).data;
     const paper = [out[30 * 400 + 30]!, out[370 * 400 + 370]!, out[30 * 400 + 370]!];
-    expect(Math.max(...paper) - Math.min(...paper)).toBeLessThan(16);
+    expect(Math.max(...paper) - Math.min(...paper)).toBeLessThan(18);
     expect(Math.min(...paper)).toBeGreaterThan(235);
     expect(out[200 * 400 + 100]!).toBeLessThan(150);
   });

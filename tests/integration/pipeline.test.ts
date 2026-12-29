@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GEOMETRY,
   DEFAULT_TONE,
+  DEFAULT_EXTRACT,
   EXTRACT_MODES,
   addLayer,
   correctTone,
@@ -30,6 +31,7 @@ import { renderDrawing } from '../../scripts/lib/render';
 
 /** These drawings are synthetic: a program drew them with a trembling "hand" on simulated paper. */
 const params = (mode: Exclude<ExtractMode, 'custom'>, more: Partial<ExtractParams> = {}): ExtractParams => ({
+  ...DEFAULT_EXTRACT,
   mode,
   strategy: 'centerline',
   color: '#111111',

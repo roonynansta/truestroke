@@ -250,7 +250,11 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       preparedAsset: str(s.preparedAsset) ?? null,
       geometry: { ...DEFAULT_GEOMETRY, quad: quad as never, turns: num(g.turns, 0, 0, 3), straighten: num(g.straighten, 0, -45, 45) },
       tone: known(DEFAULT_TONE, s.tone),
-      extract: { ...known(DEFAULT_EXTRACT, s.extract), color: color(isObj(s.extract) ? s.extract.color : null, '#1c1b1a') },
+      extract: {
+        ...known(DEFAULT_EXTRACT, s.extract),
+        color: color(isObj(s.extract) ? s.extract.color : null, '#1c1b1a'),
+        skipInks: colors(isObj(s.extract) ? s.extract.skipInks : null),
+      },
       refine: known(DEFAULT_REFINE, s.refine),
       gaps: Array.isArray(s.gaps)
         ? s.gaps
@@ -267,7 +271,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
               evidence: num(q.evidence, 0),
             }))
         : [],
-      stats: isObj(s.stats) ? (numbers(s.stats) as never) : null,
+      stats: isObj(s.stats) ? ({ printedLines: 0, ...numbers(s.stats), inks: inks(s.stats.inks) } as never) : null,
       metrics: isObj(s.metrics) ? (numbers(s.metrics) as never) : null,
       gapsJoined: num(s.gapsJoined, 0),
       extractKey: typeof s.extractKey === 'string' ? s.extractKey.slice(0, 1000) : null,
@@ -276,6 +280,14 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
   }
   return doc;
 }
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const colors = (v: unknown): string[] => (Array.isArray(v) ? v.filter((c): c is string => typeof c === 'string' && HEX.test(c)).slice(0, 50) : []);
+const inks = (v: unknown): { color: string; strokes: number; skipped: boolean }[] =>
+  (Array.isArray(v) ? v.filter(isObj) : [])
+    .filter((q) => typeof q.color === 'string' && HEX.test(q.color))
+    .slice(0, 50)
+    .map((q) => ({ color: q.color as string, strokes: num(q.strokes, 0, 0), skipped: q.skipped === true }));
 
 /** Copies the fields of `base` from untrusted `v` where the type matches. */
 function known<T extends object>(base: T, v: unknown): T {

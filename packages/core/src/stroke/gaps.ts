@@ -110,7 +110,8 @@ export function findGaps(strokes: RawStroke[], ink: Gray, reach: number): GapCan
 
 /** 0..1: how strongly the evidence says these two ends are one interrupted line. */
 export function gapScore(g: GapCandidate, maxGap: number): number {
-  if (g.distance > maxGap) return 0;
+  // A traced line stops a little short of its last ink, so the break is a little narrower than measured.
+  if (g.distance > maxGap + 1.5) return 0;
   const near = 1 - smoothstep(0.25, 1.05, g.distance / Math.max(1, maxGap));
   const straight = 1 - smoothstep(0.12, 1.1, g.bend);
   const alike = smoothstep(0.3, 0.8, g.widthMatch);

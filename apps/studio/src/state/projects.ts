@@ -1,5 +1,5 @@
 import type { TrueStrokeDocument } from '@truestroke/core';
-import { assetsOf, createDocument, createId } from '@truestroke/core';
+import { assetsOf, createDocument, createId, DEFAULT_EXTRACT } from '@truestroke/core';
 import { FILE_EXTENSION, MIME_TYPE, packProject, ProjectFormatError, unpackProject } from '@truestroke/project-format';
 import type { ProjectRow } from './db';
 import { db, storageMessage } from './db';
@@ -120,7 +120,22 @@ export async function openProject(id: string): Promise<void> {
   }
 }
 
-function show(doc: TrueStrokeDocument, createdAt: number, saved: 'saved' | 'unsaved'): void {
+/** Projects saved by an earlier version lack the newer settings; give them their usual values. */
+function upgraded(doc: TrueStrokeDocument): TrueStrokeDocument {
+  if (!doc.scan) return doc;
+  const { extract, stats } = doc.scan;
+  return {
+    ...doc,
+    scan: {
+      ...doc.scan,
+      extract: { ...DEFAULT_EXTRACT, ...extract },
+      stats: stats && { ...stats, printedLines: stats.printedLines ?? 0, inks: stats.inks ?? [] },
+    },
+  };
+}
+
+function show(stored: TrueStrokeDocument, createdAt: number, saved: 'saved' | 'unsaved'): void {
+  const doc = upgraded(stored);
   openDocument(doc, createdAt, saved, doc.scan && !doc.scan.stats ? 'scan' : 'draw');
   void preloadImages(doc);
   useApp.getState().set({ screen: 'editor', dialog: null });

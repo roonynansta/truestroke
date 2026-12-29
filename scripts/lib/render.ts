@@ -1,6 +1,7 @@
 import type { Point, Quad, Raster } from '@truestroke/core';
 import type { Drawing } from './drawings';
-import { curve, fillShape, inkLine, onPaper, photograph, rng, tremble } from './draw';
+import type { InkCoat } from './draw';
+import { GRAPHITE, curve, fillShape, inkLine, onPaper, photograph, rng, tremble } from './draw';
 
 export interface Rendered {
   image: Raster;
@@ -21,10 +22,17 @@ export function renderDrawing(
   const rand = rng(seed + d.id.charCodeAt(1) * 31);
   const k = size / 1000,
     u = size / 1500;
-  const buf = new Float32Array(size * size);
+  const coats: InkCoat[] = [];
+  const coat = (ink: InkCoat['ink']) => {
+    const found = coats.find((c) => c.ink.join() === ink.join());
+    if (found) return found.buf;
+    coats.push({ ink, buf: new Float32Array(size * size) });
+    return coats[coats.length - 1]!.buf;
+  };
   const truth: Rendered['truth'] = [];
   const hand = { ...d.hand, tremor: d.hand.tremor * u, wave: d.hand.wave * u };
   for (const l of d.lines) {
+    const buf = coat(l.ink ?? d.ink ?? GRAPHITE);
     const clean = curve(l, k);
     truth.push({ points: clean, closed: !!l.closed, fill: !!l.fill, gap: (l.gap ?? 0) * k });
     const shaky = tremble(clean, hand, rand, l.closed);
@@ -37,7 +45,7 @@ export function renderDrawing(
     d.paper === 'ink'
       ? { tint: [250, 249, 245] as [number, number, number], grain: 0.015, tooth: 0 }
       : { tint: [244, 238, 222] as [number, number, number], grain: 0.05, tooth: d.hand.grain };
-  const page = onPaper(buf, size, size, { ...look, ...(photo === 'uneven' ? { light: lamp } : {}) }, rand);
+  const page = onPaper(coats, size, size, { ...look, ...(photo === 'uneven' ? { light: lamp } : {}) }, rand);
   if (photo !== 'angled') return { image: page, truth, page: size };
   const W = Math.round(size * 1.2),
     H = Math.round(size * 1.15);

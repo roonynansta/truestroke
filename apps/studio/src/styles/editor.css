@@ -933,3 +933,44 @@ button.save-state:hover {
     display: none;
   }
 }
+
+/* Pens found in a drawing. */
+.inks {
+  display: grid;
+  gap: 1px;
+  margin: 0 -6px;
+}
+.inks label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--control);
+  padding: 0 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.inks label:hover {
+  background: var(--hover);
+}
+.inks input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.inks i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+}
+.inks small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.inks label[data-off] span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+@media (pointer: coarse) {
+  .inks label {
+    min-height: 44px;
+  }
+}

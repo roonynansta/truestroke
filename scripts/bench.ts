@@ -2,6 +2,7 @@
 import { arch, cpus, platform, totalmem } from 'node:os';
 import type { ExtractMode, Gray, Point, VectorObject } from '@truestroke/core';
 import {
+  DEFAULT_EXTRACT,
   DEFAULT_GEOMETRY,
   DEFAULT_TONE,
   EXTRACT_MODES,
@@ -109,7 +110,7 @@ if (only !== 'speed') {
     const mean = boxBlur(Float32Array.from(soft.data), size, size, 12),
       b = f1(truth, thin(soft.data.map((v, i) => (v > mean[i]! + 8 ? 1 : 0))), all, reach);
     const mode = MODE[d.id.slice(0, 2)] ?? 'pencil',
-      ex = extractDrawing(scan, { mode, strategy: 'centerline', color: '#000000', ...EXTRACT_MODES[mode] }),
+      ex = extractDrawing(scan, { ...DEFAULT_EXTRACT, mode, strategy: 'centerline', color: '#000000', ...EXTRACT_MODES[mode] }),
       c = f1(truth, dots(ex.objects), all, reach);
     [a.f, b.f, c.f].forEach((v, i) => (sums[i]! += v));
     n++;
@@ -123,7 +124,7 @@ if (only !== 'speed') {
       r = renderDrawing(d, size),
       scan = correctTone(r.image, DEFAULT_TONE),
       mode = MODE[id] ?? 'pencil';
-    const ex = extractDrawing(scan, { mode, strategy: 'centerline', color: '#000000', ...EXTRACT_MODES[mode] }),
+    const ex = extractDrawing(scan, { ...DEFAULT_EXTRACT, mode, strategy: 'centerline', color: '#000000', ...EXTRACT_MODES[mode] }),
       truth = d.lines.flatMap((l) => curve(l, 1));
     const err = (o: VectorObject[]) => {
       const p = dots(o);
@@ -163,7 +164,7 @@ if (only !== 'quality') {
       const a = performance.now(),
         scan = correctTone(straightenScan(photo, { ...DEFAULT_GEOMETRY, straighten: 0.5 }, 4096), DEFAULT_TONE),
         b = performance.now(),
-        ex = extractDrawing(scan, { mode: 'pencil', strategy: 'centerline', color: '#000000', ...EXTRACT_MODES.pencil }),
+        ex = extractDrawing(scan, { ...DEFAULT_EXTRACT, mode: 'pencil', strategy: 'centerline', color: '#000000', ...EXTRACT_MODES.pencil }),
         c = performance.now();
       refineDrawing(ex.objects, ex.gaps, refineDefaultsFor(w, h), pixelUnit(w, h));
       return [b - a, c - b, performance.now() - c];

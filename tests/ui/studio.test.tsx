@@ -483,6 +483,59 @@ describe('photo workflow', () => {
     });
     expect(objectsOfRole(doc(), 'refined').some((q) => q.edited)).toBe(false);
   }, 60_000);
+  it('shows the pens it found, leaves one out and brings it back, and can keep one colour', async () => {
+    const { penDrawing, PENS } = await import('../../scripts/lib/pens');
+    const { renderDrawing } = await import('../../scripts/lib/render');
+    const { encodePng } = await import('../../scripts/lib/png');
+    const base = penDrawing('red', 'firm');
+    const page = renderDrawing({ ...base, lines: base.lines.map((l, i) => (i % 2 ? { ...l, ink: PENS.blue! } : l)) }, 700).image;
+    render(<App />);
+    await drop(new File([new Uint8Array(encodePng(page))], 'two-pens.png', { type: 'image/png' }));
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    await press('Find the lines');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('lines'), { timeout: 20_000 });
+    const lines = () => objectsOfRole(doc(), 'extracted');
+    const all = lines().length;
+    expect(new Set(lines().map((o) => o.color)).size).toBe(2);
+    const pen = (n: RegExp) => screen.getByRole('checkbox', { name: n });
+    act(() => {
+      fireEvent.click(pen(/^Blue/));
+    });
+    await waitFor(() => expect(new Set(lines().map((o) => o.color)).size).toBe(1));
+    expect(lines().length).toBeLessThan(all);
+    expect(screen.getByText('left out')).toBeTruthy();
+    act(() => {
+      fireEvent.click(pen(/^Blue/));
+    });
+    await waitFor(() => expect(lines().length).toBe(all));
+    act(() => {
+      fireEvent.click(screen.getByLabelText(/Keep the pens/));
+    });
+    await waitFor(() => expect(new Set(lines().map((o) => o.color)).size).toBe(1));
+    expect(screen.getByText('No printed lines found on this paper.')).toBeTruthy();
+  });
+
+  it('opens a scan saved by an earlier version, without the newer settings', async () => {
+    render(<App />);
+    await drop(sample('leafy-sprig'));
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    await press('Find the lines');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('lines'), { timeout: 20_000 });
+    await saveProject();
+    const row = (await db.projects.toArray())[0]!;
+    const old = JSON.parse(JSON.stringify(row.document)) as { scan: { extract: Record<string, unknown>; stats: Record<string, unknown> } };
+    for (const k of ['colors', 'printed', 'pageOnly', 'skipInks']) delete old.scan.extract[k];
+    for (const k of ['printedLines', 'inks']) delete old.scan.stats[k];
+    await db.projects.put({ ...row, document: old as unknown as typeof row.document });
+    await act(() => leaveProject());
+    await waitFor(() => screen.getByRole('button', { name: /^Open leafy-sprig/ }));
+    await press(/^Open leafy-sprig/);
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    await press('Lines');
+    expect(doc().scan!.extract.printed).toBe('auto');
+    expect(screen.getByText('Pens and paper')).toBeTruthy();
+  });
+
   it('stops a running job on request and leaves the project as it was', async () => {
     render(<App />);
     await drop(sample('leafy-sprig'));

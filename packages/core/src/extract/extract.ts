@@ -1,17 +1,24 @@
 import type { Gray, ProgressFn, Raster } from '../types';
 import { noProgress } from '../types';
 import { clamp, createId, lerp, median, round2 } from '../math';
-import { estimateBackground, forEachBackground } from '../image/background';
-import { boxBlur, gaussianBlur, histogram, otsu, percentile, toGray } from '../image/ops';
+import type { InkChannels } from '../image/ink';
+import { inkChannels, inkDirection, inkDistance, inkStrength } from '../image/ink';
+import { gaussianBlur, histogram, otsu, percentile } from '../image/ops';
 import type { GapCandidate } from '../stroke/gaps';
 import { findGaps } from '../stroke/gaps';
 import { pixelUnit, traceLine } from '../stroke/refine';
 import type { VectorObject } from '../vector/object';
 import { createObject } from '../vector/object';
+import { colorByInk, gather, splitByPen } from './colors';
 import { groupLoops, traceContours } from './contours';
+import type { LineEvidence } from './evidence';
+import { lineEvidence } from './evidence';
 import type { InkThresholds } from './mask';
-import { components, distanceTransform, fillPinholes, hysteresis, removeSpecks } from './mask';
+import { components, dilate, distanceTransform, fillPinholes, hysteresis, removeSpecks } from './mask';
+import type { PrintedLines } from './rules';
+import { beyondRules, findPrintedLines, removePrintedLines } from './rules';
 import { skeletonize } from './skeleton';
+import { findSurroundings } from './surroundings';
 import type { RawPath, TraceStats } from './trace';
 import { sample, traceSkeleton } from './trace';
 
@@ -40,10 +47,19 @@ export interface ExtractParams {
   solidAreas: boolean;
   /** Pale lines stay pale: each stroke's opacity follows how dark it was drawn. */
   keepTone: boolean;
+  /** Colour for black and grey ink, or for every line when `colors` is 'one'. */
   color: string;
+  /** Whether coloured pens keep their colour. */
+  colors: 'drawn' | 'one';
+  /** Printed lines of ruled or squared paper: removed when they are plain to see, always, or never. */
+  printed: 'auto' | 'remove' | 'keep';
+  /** Ignores a dark table, a hand or a knee around the page. */
+  pageOnly: boolean;
+  /** Inks to leave out, as the colours listed in `ExtractStats.inks`. */
+  skipInks: string[];
 }
 
-type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color'>;
+type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color' | 'colors' | 'printed' | 'pageOnly' | 'skipInks'>;
 
 /** Tuned against the drawings in tests/fixtures; see docs/ENGINE.md for the measurements. */
 export const EXTRACT_MODES: Record<Exclude<ExtractMode, 'custom'>, ModeSettings> = {
@@ -54,7 +70,16 @@ export const EXTRACT_MODES: Record<Exclude<ExtractMode, 'custom'>, ModeSettings>
   rough: { sensitivity: 48, faint: 50, blend: 85, specks: 60, minLength: 50, spurs: 80, joinCrossings: true, solidAreas: false, keepTone: true },
 };
 
-export const DEFAULT_EXTRACT: ExtractParams = { mode: 'pencil', strategy: 'centerline', color: '#1c1b1a', ...EXTRACT_MODES.pencil };
+export const DEFAULT_EXTRACT: ExtractParams = {
+  mode: 'pencil',
+  strategy: 'centerline',
+  color: '#1c1b1a',
+  colors: 'drawn',
+  printed: 'auto',
+  pageOnly: true,
+  skipInks: [],
+  ...EXTRACT_MODES.pencil,
+};
 
 export interface ExtractStats extends TraceStats {
   strokes: number;
@@ -62,6 +87,10 @@ export interface ExtractStats extends TraceStats {
   specksRemoved: number;
   threshold: number;
   medianWidth: number;
+  /** Printed lines taken out of the picture. */
+  printedLines: number;
+  /** Pens found in the drawing, most used first. */
+  inks: { color: string; strokes: number; skipped: boolean }[];
 }
 
 export interface Extraction {
@@ -72,32 +101,21 @@ export interface Extraction {
   stats: ExtractStats;
 }
 
-/** Darkness of every pixel relative to the paper around it: 0 is paper, 255 is black. */
-export function inkMap(gray: Gray): Gray {
-  const { width: w, height: h, data } = gray;
-  const bg = estimateBackground(gray);
-  const out = new Uint8Array(w * h);
-  forEachBackground(bg, w, h, (i, b) => {
-    const v = 255 - (data[i]! * 255) / Math.max(b, 20);
-    out[i] = v > 0 ? v : 0;
-  });
-  return { width: w, height: h, data: out };
-}
+/** Strength of the marks at every pixel relative to the paper around it: 0 is paper, 255 is black. */
+export const inkMap = (scan: Raster): Gray => inkStrength(inkChannels(scan));
 
-export function chooseThresholds(ink: Gray, local: Float32Array, p: ExtractParams): InkThresholds {
+export function chooseThresholds(ink: Gray, lines: LineEvidence, p: ExtractParams): InkThresholds {
   const hist = histogram(ink.data);
   const mid = percentile(hist, 0.5);
   const noise = Math.max(1.5, percentile(hist, 0.8) - mid);
   const floor = clamp(mid + noise * 2.5, 6, 90);
-  const split = clamp(otsu(hist, Math.round(floor)), 24, 200);
+  const split = clamp(otsu(hist, Math.round(floor)), 60, 200);
   const high = clamp(split * lerp(1.35, 0.3, p.sensitivity / 100), floor + 4, 235);
   const low = clamp(high * lerp(0.95, 0.35, p.faint / 100), floor, high);
-  // Spread of the paper's own grain, taken from the pale side where there is no ink.
-  const c = new Uint32Array(256);
-  for (let i = 0; i < local.length; i += 3) if (ink.data[i]! < floor) c[Math.min(255, Math.round(Math.abs(ink.data[i]! - local[i]!) * 4))]!++;
-  const grain = Math.max(0.8, percentile(c, 0.68) / 4);
-  const lineHigh = Math.max(grain * lerp(16, 5, p.sensitivity / 100), lerp(40, 5, p.sensitivity / 100));
-  return { high, low, lineHigh, lineLow: lineHigh * lerp(0.95, 0.35, p.faint / 100) };
+  // A line starts where the evidence is far beyond what blank paper gives, and goes on at less.
+  const step = Math.max(lines.spread * lerp(17, 4.5, p.sensitivity / 100), lerp(30, 1.5, Math.sqrt(p.sensitivity / 100)));
+  const lineHigh = lines.base + step;
+  return { high, low, lineHigh, lineLow: lines.base + step * lerp(0.95, 0.3, p.faint / 100) };
 }
 
 /** Extracts the artist's lines from a prepared scan. */
@@ -105,21 +123,58 @@ export function extractDrawing(scan: Raster, p: ExtractParams, progress: Progres
   const { width: w, height: h } = scan;
   const unit = pixelUnit(w, h);
   progress('Separating ink from paper', 0.05);
-  const ink = inkMap(toGray(scan));
+  const channels = inkChannels(scan);
+  let ink = inkStrength(channels);
+  let off = p.pageOnly ? findSurroundings(ink, unit) : null;
+  if (off) {
+    for (const c of channels.planes) for (let i = 0; i < c.length; i++) if (off[i]) c[i] = 0;
+    ink = inkStrength(channels);
+  }
+  let printed: PrintedLines | null = null;
+  let touched: Uint8Array | null = null;
+  if (p.printed !== 'keep') {
+    progress('Looking for printed lines', 0.12);
+    printed = findPrintedLines(ink, channels, unit, p.printed === 'auto');
+    if (printed) {
+      if (p.pageOnly) {
+        off ??= new Uint8Array(w * h);
+        beyondRules(ink, printed, unit, off);
+      }
+      // Its colour spreads a little further than the line itself.
+      touched = dilate(removePrintedLines(channels, printed, unit), w, h, Math.max(2, Math.round(3 * unit)));
+      if (off) for (const c of channels.planes) for (let i = 0; i < c.length; i++) if (off[i]) c[i] = 0;
+      ink = inkStrength(channels);
+    }
+  }
   const soft = gaussianBlur(ink, Math.min(6, lerp(0, 2.6, p.blend / 100) * Math.max(0.6, unit)));
-  progress('Finding lines', 0.2);
-  const around = boxBlur(Float32Array.from(soft.data), w, h, Math.round(9 * Math.max(0.6, unit)));
-  const t = chooseThresholds(soft, around, p);
+  progress('Finding lines', 0.25);
+  const evidence = lineEvidence(soft, unit);
+  const t = chooseThresholds(soft, evidence, p);
   const { low, high } = t;
-  const mask = hysteresis(soft, around, t);
+  const mask = hysteresis(soft, evidence.data, t, p.blend < 60 ? Math.max(2, Math.round(2.2 * unit)) : 0, Math.max(2, Math.round(3.2 * unit)));
+  if (p.blend > 60) closeGaps(mask, w, h, lerp(0.5, 3, (p.blend - 60) / 40) * unit);
+  if (off?.includes(1)) clearRim(mask, off, w, h, Math.round(8 * unit));
   progress('Removing specks', 0.3);
   const minArea = Math.round(lerp(2, 130, Math.pow(p.specks / 100, 2)) * unit * unit) + 2;
-  const specksRemoved = removeSpecks(mask, soft, minArea, Math.min(high, t.lineHigh * 1.5));
+  const specksRemoved = removeSpecks(mask, soft, minArea, Math.min(high, low * 1.5));
   fillPinholes(mask, w, h, Math.round((3 + (p.blend / 100) * 22) * unit * unit));
 
-  const stats: ExtractStats = { strokes: 0, shapes: 0, specksRemoved, threshold: Math.round(high), medianWidth: 0, endpoints: 0, junctions: 0, prunedSpurs: 0 };
-  const objects: VectorObject[] = [];
+  const stats: ExtractStats = {
+    strokes: 0,
+    shapes: 0,
+    specksRemoved,
+    threshold: Math.round(high),
+    medianWidth: 0,
+    endpoints: 0,
+    junctions: 0,
+    prunedSpurs: 0,
+    printedLines: printed?.lines.length ?? 0,
+    inks: [],
+  };
+  let objects: VectorObject[] = [];
   let gaps: GapCandidate[] = [];
+
+  const glow = gather(channels, mask, unit);
 
   if (p.strategy === 'outline') {
     progress('Following outlines', 0.5);
@@ -140,10 +195,14 @@ export function extractDrawing(scan: Raster, p: ExtractParams, progress: Progres
     const minLength = lerp(2, 60, Math.pow(p.minLength / 100, 1.5)) * unit;
     const traced = traceSkeleton(skeleton, dt, ink, { spur: lerp(0.2, 2.2, p.spurs / 100), joinCrossings: p.joinCrossings, minLength });
     Object.assign(stats, traced.stats);
-    const lines = traced.paths.map((r) => ({ ...r, id: createId('s'), points: r.points.map(round2) }));
+    const lines = traced.paths
+      .filter((r) => !isBlockEdge(r, soft, channels, high))
+      .filter((r) => !printed || !touched || !isPrintResidue(r, touched, soft, channels, printed, unit, high))
+      .flatMap((r) => splitByPen(r, glow, unit))
+      .map((r) => ({ ...r, id: createId('s'), points: r.points.map(round2) }));
     progress('Building editable strokes', 0.8);
     const tones = p.keepTone ? lines.map((l) => lineTone(l.points, ink)) : [];
-    const darkest = Math.max(1, ...tones);
+    const darkest = Math.max(1, [...tones].sort((a, b) => a - b)[Math.floor(tones.length * 0.85)] ?? 1);
     lines.forEach((r, i) => {
       const raw: RawPath = { points: r.points, closed: r.closed };
       objects.push(
@@ -155,7 +214,7 @@ export function extractDrawing(scan: Raster, p: ExtractParams, progress: Progres
           sources: [r.id],
           color: p.color,
           origin: 'scan',
-          opacity: p.keepTone ? round2(clamp((tones[i]! / darkest) * 1.1, 0.25, 1)) : 1,
+          opacity: p.keepTone ? round2(clamp(tones[i]! / darkest, 0.3, 1)) : 1,
         }),
       );
     });
@@ -164,10 +223,85 @@ export function extractDrawing(scan: Raster, p: ExtractParams, progress: Progres
     const widths = lines.map((l) => median(l.points.filter((_, i) => i % 3 === 2)));
     stats.medianWidth = round2(median(widths));
   }
+  progress('Telling the pens apart', 0.97);
+  objects = colorByInk(objects, glow, p, stats);
+  if (stats.inks.some((k) => k.skipped)) {
+    const kept = new Set(objects.map((o) => o.id));
+    gaps = gaps.filter((g) => kept.has(g.a) && kept.has(g.b));
+  }
   stats.strokes = objects.filter((o) => o.kind === 'stroke').length;
   stats.shapes = objects.length - stats.strokes;
   progress('Lines extracted', 1);
   return { width: w, height: h, objects, gaps, stats };
+}
+
+/** Runs strokes drawn over each other together: closes every furrow narrower than twice `r`. */
+function closeGaps(mask: Uint8Array, w: number, h: number, r: number): void {
+  const away = distanceTransform(
+    Uint8Array.from(mask, (v) => 1 - v),
+    w,
+    h,
+    false,
+  );
+  const wide = Uint8Array.from(mask, (v, i) => (v || away[i]! <= r ? 1 : 0)),
+    deep = distanceTransform(wide, w, h, false);
+  for (let i = 0; i < mask.length; i++) if (deep[i]! > r) mask[i] = 1;
+}
+
+/** Drops what touches the edge of the surroundings: that is the edge of the page, not a drawn line. */
+function clearRim(mask: Uint8Array, off: Uint8Array, w: number, h: number, r: number): void {
+  const near = dilate(off, w, h, r);
+  for (let i = 0; i < mask.length; i++) if (near[i]) mask[i] = 0;
+}
+
+/**
+ * JPEG stores colour in square blocks. In a dim photo their edges show up as pale, dead straight,
+ * level or upright lines that only blue light can see. Nobody draws those.
+ */
+function isBlockEdge(r: RawPath, ink: Gray, channels: InkChannels, high: number): boolean {
+  const n = r.points.length / 3,
+    at = [0, 1, 2].map((): number[] => []) as [number[], number[], number[]],
+    dark: number[] = [];
+  let x0 = Infinity,
+    x1 = -Infinity,
+    y0 = Infinity,
+    y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = r.points[i * 3]!,
+      y = r.points[i * 3 + 1]!,
+      k = Math.round(y) * ink.width + Math.round(x);
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+    dark.push(ink.data[k]!);
+    channels.planes.forEach((q, c) => at[c]!.push(q[k]!));
+  }
+  if (Math.min(x1 - x0, y1 - y0) > Math.max(3, Math.max(x1 - x0, y1 - y0) * 0.04) || median(dark) > high * 0.5) return false;
+  const [a, b, c] = at.map((q) => median(q)) as [number, number, number];
+  return c > 1.6 * Math.max(a, b);
+}
+
+/** Bits of printing that survived: pale remains on a removed line, or its ends on a fold, in the same ink. */
+function isPrintResidue(r: RawPath, touched: Uint8Array, ink: Gray, channels: InkChannels, printed: PrintedLines, unit: number, high: number): boolean {
+  const n = r.points.length / 3,
+    dark: number[] = [],
+    planes: [number[], number[], number[]] = [[], [], []];
+  let on = 0;
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(r.points[i * 3 + 1]!) * ink.width + Math.round(r.points[i * 3]!);
+    if (touched[k]) on++;
+    dark.push(ink.data[k]!);
+    channels.planes.forEach((q, c) => planes[c]!.push(q[k]!));
+  }
+  const dx = r.points[n * 3 - 3]! - r.points[0]!,
+    dy = r.points[n * 3 - 2]! - r.points[1]!,
+    length = Math.hypot(dx, dy);
+  const upright = printed.lines.filter((l) => l.upright).length > printed.lines.length / 2;
+  const along = length > 0 && Math.abs(upright ? dx : dy) < length * 0.2;
+  if (on > n * 0.6) return (along && median(dark) < high) || length < 12 * unit;
+  const color = planes.map((q) => median(q)) as [number, number, number];
+  return along && length < 90 * unit && inkDistance(inkDirection(color), inkDirection(printed.color)) < 0.16;
 }
 
 /** Typical darkness along a traced line. */

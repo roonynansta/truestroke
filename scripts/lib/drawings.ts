@@ -9,6 +9,8 @@ export interface Drawing {
   dark: number;
   hand: Hand;
   paper: 'pencil' | 'ink';
+  /** Pen colour at full strength. Graphite when left out. */
+  ink?: [number, number, number];
 }
 
 const pencil: Hand = { tremor: 2.2, wave: 34, grain: 0.6, pressure: 1 };

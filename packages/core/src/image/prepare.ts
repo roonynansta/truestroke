@@ -1,8 +1,9 @@
-import type { Gray, Point, ProgressFn, Quad, Raster } from '../types';
+import type { Point, ProgressFn, Quad, Raster } from '../types';
 import { noProgress } from '../types';
 import { clamp, lerp } from '../math';
 import { estimateBackground, forEachBackground } from './background';
-import { guidedFilter, histogram, despeckle, percentile, rotateQuarter, toGray } from './ops';
+import { plane } from './ink';
+import { guidedFilter, despeckle, percentile, rotateQuarter } from './ops';
 import { fullQuad, quadOutputSize, warpQuad } from './perspective';
 
 /** Geometry of the scan: which part of the photo is the page, and which way up it goes. */
@@ -39,8 +40,8 @@ export const DEFAULT_TONE: ToneParams = {
   exposure: 0,
   background: 55,
   shadows: 95,
-  noise: 20,
-  texture: 20,
+  noise: 10,
+  texture: 10,
   detail: 60,
   whiteBalance: 70,
   threshold: 0,
@@ -86,46 +87,53 @@ export function straightenScan(photo: Raster, geo: ScanGeometry, maxSide: number
   return rotateQuarter(warpQuad(photo, quad, size.width, size.height), geo.turns);
 }
 
-/** Lighting, paper and noise correction on an already straightened page. */
+/**
+ * Lighting, paper and noise correction on an already straightened page.
+ *
+ * Red, green and blue are each compared with the paper's own red, green and blue, so coloured light,
+ * yellow paper and shadows go, and coloured ink keeps its full contrast.
+ */
 export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = noProgress): Raster {
   const { width: w, height: h } = page;
   const n = w * h;
-  let gray: Gray = toGray(page);
+  const shadow = p.shadows / 100,
+    protect = p.detail / 100,
+    even = Math.max(shadow, p.background / 100);
   progress('Measuring the paper', 0.1);
-  const bg = estimateBackground(gray);
-  const flat = new Float32Array(n);
-  const shadow = p.shadows / 100;
-  // With both paper controls at zero the photo's own white level is kept.
-  const target = shadow > 0 || p.background > 0 ? 250 : bg.paper;
-  const level = lerp(bg.paper, target, Math.max(shadow, p.background / 100));
-  if (p.noise > 0) gray = despeckle(gray);
-  forEachBackground(bg, w, h, (i, b) => {
-    const light = Math.max(24, lerp(bg.paper, b, shadow));
-    flat[i] = Math.min(255, (gray.data[i]! / light) * level);
+  const views = [0, 1, 2].map((k) => {
+    const g = plane(page, k);
+    return { g, bg: estimateBackground(g) };
   });
-  progress('Evening out the light', 0.4);
-
-  const protect = p.detail / 100;
-  let tone: Float32Array = flat;
-  if (p.noise > 0) {
-    const s = (p.noise / 100) * lerp(26, 10, protect);
-    tone = guidedFilter(tone, w, h, 2, s * s);
-  }
-  if (p.texture > 0) {
-    const s = (p.texture / 100) * lerp(30, 9, protect);
-    tone = guidedFilter(tone, w, h, Math.max(3, Math.round(Math.max(w, h) / 500)), s * s);
-  }
-  progress('Cleaning the paper', 0.7);
+  const brightest = Math.max(1, ...views.map((v) => v.bg.paper));
+  const planes = views.map(({ g, bg }, k) => {
+    const gray = p.noise > 0 ? despeckle(g) : g;
+    let tone: Float32Array = new Float32Array(n);
+    // With both paper controls at zero the photo's own white level is kept.
+    const level =
+      lerp(bg.paper, 250 * lerp(bg.paper / brightest, 1, p.whiteBalance / 100), even) *
+      (even ? 1 : lerp(1, brightest / Math.max(1, bg.paper), p.whiteBalance / 100));
+    forEachBackground(bg, w, h, (i, b) => {
+      const light = Math.max(24, lerp(bg.paper, b, shadow));
+      tone[i] = Math.min(255, (gray.data[i]! / light) * level);
+    });
+    progress('Evening out the light', 0.2 + k * 0.2);
+    // Noise is as fine as a pixel, paper texture a little coarser. One pass takes care of both.
+    const fine = (p.noise / 100) * lerp(26, 10, protect),
+      coarse = (p.texture / 100) * lerp(30, 9, protect);
+    if (fine || coarse) tone = guidedFilter(tone, w, h, coarse ? Math.max(3, Math.round(Math.max(w, h) / 500)) : 2, fine * fine + coarse * coarse);
+    return tone;
+  });
+  progress('Cleaning the paper', 0.8);
 
   // The white point sits just under the paper's own spread, so it adapts to the photo.
-  const bytes = new Uint8Array(n);
-  for (let i = 0; i < n; i++) bytes[i] = tone[i]!;
-  const hist = histogram(bytes);
+  const [r, g, b] = planes as [Float32Array, Float32Array, Float32Array];
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i += 3) hist[(r[i]! * 77 + g[i]! * 150 + b[i]! * 29) >> 8]!++;
   const mid = percentile(hist, 0.5);
   const spread = Math.max(2, mid - percentile(hist, 0.16));
   const push = p.background / 100;
   let white = 255;
-  if (push > 0) white = lerp(255, mid - spread * lerp(2.4, 0.4, protect) - lerp(26, 0, protect), push);
+  if (push > 0) white = lerp(255, mid - spread * lerp(2.4, 0.2, protect) - lerp(24, 0, Math.min(1, protect * 1.5)), push);
   white = clamp(white - p.threshold * 1.5, 40, 255);
   const gain = Math.pow(2, p.exposure / 50) * (255 / white);
   const c = p.contrast >= 0 ? 1 + p.contrast / 50 : 1 + p.contrast / 110;
@@ -135,39 +143,19 @@ export function correctTone(page: Raster, p: ToneParams, progress: ProgressFn = 
     curve[v] = clamp(p.invert ? 255 - t : t, 0, 255);
   }
 
-  const wb = p.whiteBalance > 0 ? paperTint(page, gray, bg.paper * 0.8, p.whiteBalance / 100) : [1, 1, 1];
   const out = new Uint8ClampedArray(n * 4);
-  const s = page.data;
   for (let i = 0, o = 0; i < n; i++, o += 4) {
-    const v = curve[bytes[i]!]!;
-    if (p.grayscale || p.invert) {
-      out[o] = out[o + 1] = out[o + 2] = v;
-    } else {
-      // Keep the hue of coloured marks by scaling chroma with the change in brightness.
-      const r = s[o]! * wb[0]!,
-        g = s[o + 1]! * wb[1]!,
-        b = s[o + 2]! * wb[2]!;
-      const l = Math.max(1, (r * 77 + g * 150 + b * 29) / 256);
-      const k = clamp(v / l, 0, 4) * lerp(1, clamp((255 - v) / 40, 0, 1), p.whiteBalance / 100);
-      out[o] = v + (r - l) * k;
-      out[o + 1] = v + (g - l) * k;
-      out[o + 2] = v + (b - l) * k;
+    const x = curve[r[i]! | 0]!,
+      y = curve[g[i]! | 0]!,
+      z = curve[b[i]! | 0]!;
+    if (p.grayscale || p.invert) out[o] = out[o + 1] = out[o + 2] = (x * 77 + y * 150 + z * 29) / 256;
+    else {
+      out[o] = x;
+      out[o + 1] = y;
+      out[o + 2] = z;
     }
     out[o + 3] = 255;
   }
   progress('Scan ready', 1);
   return { width: w, height: h, data: out };
-}
-
-function paperTint(page: Raster, gray: Gray, above: number, amount: number): number[] {
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (let i = 0; i < gray.data.length; i += 7)
-    if (gray.data[i]! > above) {
-      n++;
-      for (let k = 0; k < 3; k++) sum[k]! += page.data[i * 4 + k]!;
-    }
-  if (!n) return [1, 1, 1];
-  const mean = (sum[0]! + sum[1]! + sum[2]!) / 3;
-  return sum.map((v) => lerp(1, clamp(mean / Math.max(1, v), 0.5, 2), amount));
 }

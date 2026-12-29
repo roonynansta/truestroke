@@ -1,6 +1,7 @@
 /** Runs the engine on every fixture and writes contact sheets: input, prepared, extracted (one colour per stroke), refined. */
 import { mkdirSync } from 'node:fs';
 import {
+  DEFAULT_EXTRACT,
   DEFAULT_GEOMETRY,
   DEFAULT_TONE,
   EXTRACT_MODES,
@@ -53,7 +54,7 @@ for (const d of DRAWINGS) {
   const page = straightenScan(r.image, { ...DEFAULT_GEOMETRY, quad }, 3000);
   const scan = correctTone(page, DEFAULT_TONE);
   const mode = MODE[d.id.slice(0, 2)] ?? 'pencil';
-  const ex = extractDrawing(scan, { mode, strategy: 'centerline', color: '#111', ...EXTRACT_MODES[mode] });
+  const ex = extractDrawing(scan, { ...DEFAULT_EXTRACT, mode, strategy: 'centerline', color: '#111', ...EXTRACT_MODES[mode] });
   const rp = refineDefaultsFor(scan.width, scan.height);
   const re = refineDrawing(ex.objects, ex.gaps, rp, pixelUnit(scan.width, scan.height));
   const tiles = [

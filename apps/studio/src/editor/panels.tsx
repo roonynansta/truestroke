@@ -218,6 +218,29 @@ const MODES: { id: ExtractMode; name: string; about: string }[] = [
   { id: 'custom', name: 'Custom', about: 'Your own settings' },
 ];
 
+/** An everyday word for a colour, for people who cannot tell the swatches apart. */
+function colorName(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+  const top = Math.max(r, g, b),
+    low = Math.min(r, g, b),
+    c = top - low;
+  if (c < 32) return top < 90 ? 'Black or pencil' : 'Grey';
+  const hue = (60 * (top === r ? ((g - b) / c + 6) % 6 : top === g ? (b - r) / c + 2 : (r - g) / c + 4)) % 360;
+  if (hue < 45 && hue >= 12 && top < 175) return 'Brown';
+  const names: [number, string][] = [
+    [12, 'Red'],
+    [42, 'Orange'],
+    [70, 'Yellow'],
+    [165, 'Green'],
+    [200, 'Turquoise'],
+    [255, 'Blue'],
+    [295, 'Purple'],
+    [335, 'Pink'],
+    [361, 'Red'],
+  ];
+  return names.find(([to]) => hue < to)![1];
+}
+
 export function LinesPanel() {
   const doc = useDoc(),
     scan = doc.scan!,
@@ -259,6 +282,70 @@ export function LinesPanel() {
             </label>
           ))}
         </div>
+      </Section>
+      <Section title="Pens and paper">
+        <Segments
+          label="Printed lines on the paper"
+          value={p.printed}
+          onChange={(printed) => {
+            setExtract({ printed }, 'Printed lines');
+            endMerge();
+          }}
+          options={[
+            { value: 'auto', label: 'Auto', hint: 'Takes out ruled or squared lines when they are plain to see' },
+            { value: 'remove', label: 'Remove', hint: 'Looks harder for printed lines' },
+            { value: 'keep', label: 'Keep' },
+          ]}
+        />
+        <p className="note">
+          {p.printed === 'keep'
+            ? 'Lines printed on the paper are traced like your own.'
+            : stats?.printedLines
+              ? `${stats.printedLines} printed lines taken out. Your strokes are carried across them.`
+              : stats
+                ? 'No printed lines found on this paper.'
+                : 'Ruled and squared paper is recognised by its even spacing.'}
+        </p>
+        {stats && stats.inks.length > 0 && (
+          <ul className="inks" aria-label="Pens found">
+            {stats.inks.map((ink) => (
+              <li key={ink.color}>
+                <label data-off={ink.skipped || undefined}>
+                  <input
+                    type="checkbox"
+                    checked={!ink.skipped}
+                    onChange={() => {
+                      const others = p.skipInks.filter((k) => k !== ink.color);
+                      setExtract({ skipInks: ink.skipped ? others : [...others, ink.color] }, ink.skipped ? 'Bring back a pen' : 'Leave out a pen');
+                      endMerge();
+                    }}
+                  />
+                  <i style={{ background: ink.color }} aria-hidden />
+                  <span>{colorName(ink.color)}</span>
+                  <small className="num">{ink.skipped ? 'left out' : ink.strokes}</small>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Switch
+          label="Keep the pens’ colours"
+          hint="Off: every line gets one dark colour"
+          checked={p.colors === 'drawn'}
+          onChange={(on) => {
+            setExtract({ colors: on ? 'drawn' : 'one' }, 'Pen colours');
+            endMerge();
+          }}
+        />
+        <Switch
+          label="Ignore what is beside the page"
+          hint="A table, a hand or a knee around the paper"
+          checked={p.pageOnly}
+          onChange={(pageOnly) => {
+            setExtract({ pageOnly }, 'Beside the page');
+            endMerge();
+          }}
+        />
       </Section>
       <Section title="Turn ink into">
         <Segments

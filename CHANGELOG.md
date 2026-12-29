@@ -6,6 +6,8 @@ The first version.
 
 - Import a photo, find and straighten the page, even out light and clean the paper
 - Turn pencil and ink lines into strokes with thickness, and dark areas into shapes
+- Find coloured pens and lightly drawn lines, keep each pen's colour, or leave a pen out
+- Take out the printed lines of ruled and squared paper without cutting the strokes that cross them
 - Steady the lines without changing the drawing, with every setting open to change
 - Join accidental breaks, and leave wide ones open
 - Draw, select, edit points, erase, and work in layers with full undo

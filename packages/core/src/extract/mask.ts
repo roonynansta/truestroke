@@ -5,29 +5,71 @@ export interface InkThresholds {
   high: number;
   /** Darkness that is ink when it touches ink. */
   low: number;
-  /** Contrast against the surroundings that is certainly a line, however pale. */
+  /** Line evidence that is certainly a line, however pale. */
   lineHigh: number;
-  /** Contrast that is a line when it touches one. */
+  /** Line evidence that is a line when it touches one. */
   lineLow: number;
 }
 
+/** Largest value within `r` of every pixel. */
+export function dilate(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const pass = (from: Uint8Array, count: number, length: number, step: number, jump: number) => {
+    const out = new Uint8Array(from.length),
+      q = new Int32Array(length);
+    for (let row = 0; row < count; row++) {
+      const o = row * jump;
+      let head = 0,
+        tail = 0;
+      for (let i = 0; i < length + r; i++) {
+        if (i < length) {
+          const v = from[o + i * step]!;
+          while (tail > head && from[o + q[tail - 1]! * step]! <= v) tail--;
+          q[tail++] = i;
+        }
+        const at = i - r;
+        if (at < 0) continue;
+        while (q[head]! < at - r) head++;
+        out[o + at * step] = from[o + q[head]! * step]!;
+      }
+    }
+    return out;
+  };
+  return pass(pass(src, h, w, 1, w), w, h, w, 1);
+}
+
 /**
- * Hysteresis over darkness and local contrast together.
+ * Hysteresis over darkness and line evidence together.
  *
- * Darkness alone loses pale lines on a page that also has bold ones; local contrast alone hollows
- * out filled areas. A pixel starts a region if either measure is high, and extends one if it is
- * moderately dark and not a valley between two lines, or has some contrast.
+ * Darkness alone loses pale lines on a page that also has bold ones; line evidence alone hollows out
+ * filled areas. A pixel starts a region if either measure is high, and extends one if it is moderately
+ * dark or looks like a line, as long as it is at least half as dark as the ink right beside it.
+ * With `valley` above 0, the pale furrow between two strokes drawn close together stays open.
  */
-export function hysteresis(ink: Gray, local: Float32Array, t: InkThresholds): Uint8Array {
+export function hysteresis(ink: Gray, lines: Float32Array, t: InkThresholds, valley = 0, beside = 4): Uint8Array {
   const { width: w, height: h, data: d } = ink;
   const out = new Uint8Array(w * h);
+  const top = dilate(d, w, h, beside);
   const stack: number[] = [];
+  const furrows = [valley, valley * w, Math.round(valley * 0.7) * (w + 1), Math.round(valley * 0.7) * (w - 1)];
+  const furrow = (i: number) => {
+    if (!valley) return false;
+    const v = d[i]!;
+    for (const o of furrows) {
+      const a = d[i - o],
+        b = d[i + o];
+      if (a === undefined || b === undefined) continue;
+      const rim = a < b ? a : b;
+      if (rim - v > 6 && v < rim * 0.82) return true;
+    }
+    return false;
+  };
   const weak = (i: number) => {
-    const c = d[i]! - local[i]!;
-    return d[i]! >= t.high || c >= t.lineLow || (d[i]! >= t.low && c >= 0);
+    const v = d[i]!;
+    if (v < t.high && (v < top[i]! * 0.5 || (lines[i]! < t.lineLow && v < t.low))) return false;
+    return !furrow(i);
   };
   for (let i = 0; i < d.length; i++)
-    if (!out[i] && (d[i]! >= t.high || d[i]! - local[i]! >= t.lineHigh)) {
+    if (!out[i] && (d[i]! >= t.high || lines[i]! >= t.lineHigh) && weak(i)) {
       out[i] = 1;
       stack.push(i);
       while (stack.length) {

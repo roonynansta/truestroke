@@ -24,16 +24,16 @@ Artists who draw on paper usually have two choices: trace everything again by ha
 
 ## Features
 
-| Step        | What you can do                                                                                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Scan**    | Import JPG, PNG, WebP or BMP, take a photo, drop or paste. The page is found and straightened; drag the corners to crop or correct it by hand. Rotate, even out shadows, whiten the paper, adjust exposure and contrast, reduce noise |
-| **Lines**   | Modes for pencil, ink, technical, fine and rough drawings, or your own settings. Centre lines with thickness, or filled outlines                                                                                                      |
-| **Refine**  | Strength, detail, corners, smoothness, furthest movement, number of points, thickness, and which breaks to join                                                                                                                       |
-| **Draw**    | Pencil, pen, brush, eraser, curve, line, rectangle, ellipse; select, lasso, scale, rotate, edit points, colour picker; pressure from a stylus                                                                                         |
-| **Layers**  | Original, corrected page, extracted lines, refined strokes and your own; hide, lock, fade, reorder, duplicate; paint layers with a real eraser                                                                                        |
-| **Compare** | Slider or side by side between photo, scan, lines and result; your drawing in faint blue under the new lines; and a map of how far every line moved                                                                                   |
-| **Keep**    | Saves by itself in the browser, with a gallery, search and project files                                                                                                                                                              |
-| **Export**  | PNG, JPG, WebP, SVG, PDF and `.truestroke`                                                                                                                                                                                            |
+| Step        | What you can do                                                                                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scan**    | Import JPG, PNG, WebP or BMP, take a photo, drop or paste. The page is found and straightened; drag the corners to crop or correct it by hand. Rotate, even out shadows, whiten the paper, adjust exposure and contrast, reduce noise       |
+| **Lines**   | Modes for pencil, ink, technical, fine and rough drawings, or your own settings. Finds light and coloured pens, keeps each pen's colour, and takes out the printed lines of notebook paper. Centre lines with thickness, or filled outlines |
+| **Refine**  | Strength, detail, corners, smoothness, furthest movement, number of points, thickness, and which breaks to join                                                                                                                             |
+| **Draw**    | Pencil, pen, brush, eraser, curve, line, rectangle, ellipse; select, lasso, scale, rotate, edit points, colour picker; pressure from a stylus                                                                                               |
+| **Layers**  | Original, corrected page, extracted lines, refined strokes and your own; hide, lock, fade, reorder, duplicate; paint layers with a real eraser                                                                                              |
+| **Compare** | Slider or side by side between photo, scan, lines and result; your drawing in faint blue under the new lines; and a map of how far every line moved                                                                                         |
+| **Keep**    | Saves by itself in the browser, with a gallery, search and project files                                                                                                                                                                    |
+| **Export**  | PNG, JPG, WebP, SVG, PDF and `.truestroke`                                                                                                                                                                                                  |
 
 It installs like an app, works offline after the first visit, has a dark and a light theme, and is laid out for desktop, tablet and phone.
 
@@ -99,11 +99,11 @@ There is no server, account, analytics or tracking. The page's security policy o
 
 ## Known limits
 
-- **Real photographs are not measured yet.** Development used computer-made drawings. Expect to adjust settings on real ones.
+- **Few real photographs have been tried.** Measurements use computer-made drawings, plus two real notebook pages judged by eye. Expect to adjust settings now and then.
 - **Soft shading, smudges and washes** are not lines. They come out as noise, as filled patches, or not at all.
 - **Lines drawn over each other several times** are blended into one or left as several, depending on the _Blend_ setting. The engine cannot know which pass you meant.
-- **Coloured drawings** are read by darkness. All extracted strokes start in one colour.
-- **Lined or squared paper** will have its lines traced along with yours.
+- **Coloured pens** keep their colour, one colour for each pen. Very faint yellow can get lost.
+- **Ruled and squared paper** is recognised and its lines are taken out, but short bits can remain at folds. You can switch this off.
 - **Crossings at a very small angle** can swap which line continues where.
 - **Very large photos** are worked on at up to 4096 px on the long side. The full original is still kept.
 - **Project files and settings stay on one device.** There is no cloud.

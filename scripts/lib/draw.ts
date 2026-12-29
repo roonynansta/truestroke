@@ -24,6 +24,8 @@ export interface Line {
   /** Straight segments instead of a curve. */
   poly?: boolean;
   fill?: boolean;
+  /** Colour of the pen at full strength; the drawing's own pen when left out. */
+  ink?: [number, number, number];
   /** Parts left undrawn, as [from, to] in arc-length pixels measured from the middle. */
   gap?: number;
 }
@@ -173,18 +175,31 @@ export function noiseField(w: number, h: number, cell: number, rand: () => numbe
   return out;
 }
 
-export function onPaper(buf: Float32Array, w: number, h: number, look: PaperLook, rand: () => number, ink: [number, number, number] = [40, 40, 46]): Raster {
+export interface InkCoat {
+  buf: Float32Array;
+  ink: [number, number, number];
+}
+export const GRAPHITE: [number, number, number] = [40, 40, 46];
+
+export function onPaper(coats: InkCoat[], w: number, h: number, look: PaperLook, rand: () => number): Raster {
   const out = createRaster(w, h);
   const fine = noiseField(w, h, 1.7, rand),
     coarse = noiseField(w, h, 6, rand);
-  for (let i = 0; i < buf.length; i++) {
+  for (let i = 0; i < w * h; i++) {
     const x = i % w,
       y = (i / w) | 0;
     const tooth = fine[i]! * 0.65 + coarse[i]! * 0.35;
     // Graphite catches on the paper's tooth; ink (tooth 0) does not.
-    const a = Math.min(1, buf[i]! * (1 - look.tooth * Math.max(0, tooth - 0.35) * 1.5));
     const l = (look.light?.(x / w, y / h) ?? 1) * (1 + (tooth - 0.5) * look.grain) + (rand() - 0.5) * 0.02;
-    for (let k = 0; k < 3; k++) out.data[i * 4 + k] = (look.tint[k]! * (1 - a) + ink[k]! * a) * l;
+    for (let k = 0; k < 3; k++) {
+      let v = look.tint[k]!;
+      for (const { buf, ink } of coats)
+        if (buf[i]) {
+          const a = Math.min(1, buf[i]! * (1 - look.tooth * Math.max(0, tooth - 0.35) * 1.5));
+          v = v * (1 - a) + ink[k]! * a * (v / look.tint[k]!);
+        }
+      out.data[i * 4 + k] = v * l;
+    }
     out.data[i * 4 + 3] = 255;
   }
   return out;

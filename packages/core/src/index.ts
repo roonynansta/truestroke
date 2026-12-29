@@ -23,3 +23,7 @@ export * from './document/document';
 export * from './document/history';
 export * from './export/svg';
 export * from './export/pdf';
+export * from './image/ink';
+export * from './extract/evidence';
+export * from './extract/surroundings';
+export * from './extract/rules';

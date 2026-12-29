@@ -25,6 +25,7 @@
     "test:e2e": "playwright test",
     "fixtures": "tsx scripts/make-fixtures.ts",
     "bench": "tsx scripts/bench.ts",
+    "bench:pens": "tsx scripts/bench-ink.ts",
     "test:ui": "vitest run tests/ui",
     "licenses": "tsx scripts/licenses.ts",
     "check-build": "tsx scripts/check-build.ts"

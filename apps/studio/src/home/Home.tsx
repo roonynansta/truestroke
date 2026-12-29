@@ -16,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { VectorObject } from '@truestroke/core';
-import { DEFAULT_GEOMETRY, DEFAULT_TONE, EXTRACT_MODES, pixelUnit, refineDefaultsFor } from '@truestroke/core';
+import { DEFAULT_GEOMETRY, DEFAULT_TONE, DEFAULT_EXTRACT, pixelUnit, refineDefaultsFor } from '@truestroke/core';
 import { packProject } from '@truestroke/project-format';
 import { Engine } from '../engine/client';
 import { useApp } from '../state/app';
@@ -270,7 +270,7 @@ function Demo() {
         });
         const lines = await engine.run('extract', {
           scan: scan.prepared.blob,
-          params: { mode: 'pencil', strategy: 'centerline', color: '#1c1b1a', ...EXTRACT_MODES.pencil },
+          params: DEFAULT_EXTRACT,
         });
         const refined = await engine.run('refine', {
           extracted: lines.objects,

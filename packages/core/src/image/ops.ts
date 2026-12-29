@@ -168,6 +168,12 @@ export function despeckle(src: Gray): Gray {
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x,
         c = d[i]!;
+      // Between its neighbours left and right, or above and below, it is no speck.
+      const l = d[i - 1]!,
+        r = d[i + 1]!,
+        u = d[i - w]!,
+        n = d[i + w]!;
+      if ((l < c || r < c || u < c || n < c) && (l > c || r > c || u > c || n > c)) continue;
       let lo = 255,
         hi = 0,
         darker = true,

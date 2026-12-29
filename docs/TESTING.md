@@ -14,15 +14,15 @@
 
 29 December 2026, on a Linux cloud machine with Node 22.
 
-| Check                              | Result                      |
-| ---------------------------------- | --------------------------- |
-| Type check, lint, formatting       | Clean                       |
-| Unit                               | 94 of 94 pass               |
-| Integration                        | 14 of 14 pass               |
-| Studio in jsdom                    | 20 of 20 pass               |
-| Production build and `check-build` | Pass                        |
-| Browser tests                      | **31 written, not run yet** |
-| Look in a real browser             | **Not reviewed yet**        |
-| Real photographs                   | **Not measured yet**        |
+| Check                              | Result                            |
+| ---------------------------------- | --------------------------------- |
+| Type check, lint, formatting       | Clean                             |
+| Unit                               | 94 of 94 pass                     |
+| Integration                        | 29 of 29 pass                     |
+| Studio in jsdom                    | 22 of 22 pass                     |
+| Production build and `check-build` | Pass                              |
+| Browser tests                      | **31 written, not run yet**       |
+| Look in a real browser             | **Not reviewed yet**              |
+| Real photographs                   | Two, judged by eye; none measured |
 
 Browser tests could not run on that machine, because it has no browser. They run in GitHub Actions (`.github/workflows/ci.yml`) once the repository is there. Until they have, layout, touch, real offline use and browser differences count as unproven.
