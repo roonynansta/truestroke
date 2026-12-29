@@ -82,7 +82,7 @@ On overlapping passes TrueStroke scores lower than the simple methods. Its _Roug
 | Red      |               90 |           100 |              95 |          100 |
 | Orange   |               17 |            98 |              52 |           95 |
 | Sky blue |               73 |            99 |              78 |           94 |
-| Green    |               87 |           100 |              92 |           99 |
+| Green    |               87 |           100 |              92 |          100 |
 | Pencil   |               94 |           100 |              93 |           98 |
 
 "Before" is the first version of this engine, which judged by darkness. Indoors it also invented about 10% of its lines; now it is 1% or less. Faint yellow remains hard: 70% indoors.
