@@ -935,6 +935,32 @@ button.save-state:hover {
 }
 
 /* Pens found in a drawing. */
+.same-color {
+  display: grid;
+  gap: 1px;
+  margin: 0 -6px;
+}
+.same-color button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--control);
+  padding: 0 6px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.same-color button:hover {
+  background: var(--hover);
+}
+.same-color i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+}
+.same-color small {
+  margin-left: auto;
+  color: var(--muted);
+}
 .inks {
   display: grid;
   gap: 1px;
@@ -970,7 +996,19 @@ button.save-state:hover {
   text-decoration: line-through;
 }
 @media (pointer: coarse) {
-  .inks label {
+  .inks label,
+  .same-color button {
     min-height: 44px;
+  }
+  .color-row .swatch {
+    width: 40px;
+    height: 40px;
+  }
+  .palette {
+    gap: 8px;
+  }
+  .palette button {
+    width: 32px;
+    height: 32px;
   }
 }

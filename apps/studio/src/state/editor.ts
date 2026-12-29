@@ -223,12 +223,16 @@ export function duplicateSelected(): void {
   );
   if (copies.length) select(copies);
 }
-export function selectAll(): void {
+/** What can be selected right now: seen, unlocked, and on a layer that is too. */
+export const selectable = (d: TrueStrokeDocument): VectorObject[] => pickableObjects(d).filter((o) => !o.locked && o.visible);
+
+/** Selects everything, or everything drawn in one colour. */
+export function selectAll(color?: string): void {
   const d = currentDoc();
   if (d) {
     select(
-      pickableObjects(d)
-        .filter((o) => !o.locked && o.visible)
+      selectable(d)
+        .filter((o) => !color || o.color === color)
         .map((o) => o.id),
     );
     if (!['select', 'lasso', 'node'].includes(get().tool)) set({ tool: 'select' });

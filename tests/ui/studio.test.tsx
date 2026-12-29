@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { countNodes } from '@truestroke/core';
 import { unpackProject } from '@truestroke/project-format';
 import { App } from '../../apps/studio/src/App';
@@ -515,6 +516,100 @@ describe('photo workflow', () => {
     expect(screen.getByText('No printed lines found on this paper.')).toBeTruthy();
   });
 
+  it('recolours a whole scan, or every line of one pen, by touch alone', async () => {
+    const { penDrawing, PENS } = await import('../../scripts/lib/pens');
+    const { renderDrawing } = await import('../../scripts/lib/render');
+    const { encodePng } = await import('../../scripts/lib/png');
+    const base = penDrawing('red', 'firm');
+    const page = renderDrawing({ ...base, lines: base.lines.map((l, i) => (i % 2 ? { ...l, ink: PENS.blue! } : l)) }, 700).image;
+    render(<App />);
+    await drop(new File([new Uint8Array(encodePng(page))], 'recolour.png', { type: 'image/png' }));
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    await press('Find the lines');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('lines'), { timeout: 20_000 });
+    await press('Refine these lines');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+    await press('Draw on it');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('draw'));
+    const lines = () => objectsOfRole(doc(), 'refined'),
+      count = (c: string) => lines().filter((o) => o.color === c).length,
+      total = lines().length,
+      scanned = lines().map((o) => o.color);
+    expect(new Set(scanned).size).toBe(2);
+    // One pen at a time.
+    const byPen = screen.getByRole('button', { name: /^Select every blue line/ });
+    act(() => {
+      fireEvent.click(byPen);
+    });
+    const blue = useEditor.getState().selection.size;
+    expect(blue).toBeGreaterThan(0);
+    expect(blue).toBeLessThan(total);
+    await press('Colour #4c7a4a');
+    expect(count('#4c7a4a')).toBe(blue);
+    // Everything, undone and redone as one step.
+    await press('Select all');
+    expect(useEditor.getState().selection.size).toBe(total);
+    await press('Colour #7a4a7d');
+    expect(count('#7a4a7d')).toBe(total);
+    await press(/^Undo/);
+    expect(count('#4c7a4a')).toBe(blue);
+    await press(/^Undo/);
+    expect(lines().map((o) => o.color)).toEqual(scanned);
+    await press(/^Redo/);
+    await press(/^Redo/);
+    expect(count('#7a4a7d')).toBe(total);
+    await press('Select none');
+    expect(useEditor.getState().selection.size).toBe(0);
+    // It outlives a change of correction, and saving.
+    await press('Refine');
+    act(() => {
+      fireEvent.change(screen.getByRole('slider', { name: 'Correction strength' }), { target: { value: '80' } });
+    });
+    await waitFor(() => expect(JSON.parse(doc().scan!.refineKey!)[1].strength).toBe(80));
+    expect(count('#7a4a7d')).toBe(lines().length);
+    const name = doc().name;
+    expect(await saveProject()).toBe(true);
+    await act(() => leaveProject());
+    await waitFor(() => screen.getByRole('button', { name: `Open ${name}` }));
+    await press(`Open ${name}`);
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    expect(count('#7a4a7d')).toBe(lines().length);
+    // The exports carry it too.
+    for (const f of ['PNG', 'SVG']) {
+      key('e', { ctrlKey: true });
+      act(() => {
+        fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Format' })).getByLabelText(f));
+      });
+      await act(async () => {
+        fireEvent.click(within(document.querySelector('dialog')!).getByRole('button', { name: 'Export', hidden: true }));
+      });
+      await waitFor(() => expect(useApp.getState().dialog).toBeNull());
+    }
+    const [png, svg] = await Promise.all(saved.map(async (s) => Buffer.from(await s.blob.arrayBuffer())));
+    const marks = [...new DOMParser().parseFromString(svg!.toString(), 'image/svg+xml').querySelectorAll('path')];
+    expect(marks).toHaveLength(lines().length);
+    expect(marks.every((m) => [m.getAttribute('fill'), m.getAttribute('stroke')].includes('#7a4a7d'))).toBe(true);
+    const picture = await loadImage(png!),
+      flat = createCanvas(picture.width, picture.height).getContext('2d');
+    flat.drawImage(picture, 0, 0);
+    const px = flat.getImageData(0, 0, picture.width, picture.height).data;
+    let purple = 0,
+      left = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
+      if (Math.abs(r - 0x7a) + Math.abs(g - 0x4a) + Math.abs(b - 0x7d) < 12) purple++;
+      // Red ink is far redder than blue, blue ink far bluer than red: neither may be left.
+      else if (Math.abs(r - b) > 40) left++;
+    }
+    expect(purple).toBeGreaterThan(500);
+    expect(left).toBe(0);
+    // Tracing again starts from the pens' own colours, and says so.
+    await press('Lines');
+    act(() => {
+      fireEvent.click(screen.getByLabelText(/Fine line art/));
+    });
+    await waitFor(() => expect(useApp.getState().toasts.some((t) => t.text.includes('Undo brings them back'))).toBe(true), { timeout: 20_000 });
+  }, 60_000);
   it('opens a scan saved by an earlier version, without the newer settings', async () => {
     render(<App />);
     await drop(sample('leafy-sprig'));

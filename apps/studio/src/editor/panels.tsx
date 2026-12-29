@@ -41,6 +41,9 @@ import {
   editSelected,
   endMerge,
   objectsOfRole,
+  select,
+  selectable,
+  selectAll,
   selectedObjects,
   setTools,
   setView,
@@ -719,6 +722,41 @@ function SelectionPanel() {
 
 const SIZED = { pencil: 'Pencil', pen: 'Pen', brush: 'Brush', eraser: 'Eraser', path: 'Curve', line: 'Line', rect: 'Rectangle', ellipse: 'Ellipse' } as const;
 
+/** Selecting without a keyboard: everything, nothing, or every line of one colour. */
+function SelectSection() {
+  const doc = useDoc(),
+    selection = useEditor((s) => s.selection);
+  const all = selectable(doc),
+    colors = new Map<string, number>();
+  if (!all.length) return null;
+  for (const o of all) colors.set(o.color, (colors.get(o.color) ?? 0) + 1);
+  const list = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return (
+    <Section title="Select">
+      <div className="buttons">
+        <button className="btn" disabled={selection.size === all.length} onClick={() => selectAll()}>
+          Select all
+        </button>
+        <button className="btn" disabled={!selection.size} onClick={() => select([])}>
+          Select none
+        </button>
+      </div>
+      {colors.size > 1 && (
+        <div className="same-color" role="group" aria-label="Select by colour">
+          {list.map(([color, n]) => (
+            <button key={color} type="button" onClick={() => selectAll(color)} aria-label={`Select every ${colorName(color).toLowerCase()} line, ${n}`}>
+              <i style={{ background: color }} />
+              <span>All {colorName(color).toLowerCase()}</span>
+              <small>{n}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {!selection.size && <p className="note">Then pick a colour, thickness or opacity for all of them at once.</p>}
+    </Section>
+  );
+}
+
 export function DrawPanel() {
   const doc = useDoc(),
     { tool, tools, view, selection } = useEditor();
@@ -727,6 +765,7 @@ export function DrawPanel() {
   return (
     <Panel name="Draw">
       {selection.size > 0 && <SelectionPanel key={[...selection].slice(0, 3).join()} />}
+      {(!sized || selection.size > 0) && <SelectSection />}
       {sized && (
         <Section title={SIZED[sized]}>
           {tool !== 'eraser' && <ColorRow value={tools.color} onChange={(color) => setTools({ color })} />}

@@ -11,6 +11,7 @@ The first version.
 - Steady the lines without changing the drawing, with every setting open to change
 - Join accidental breaks, and leave wide ones open
 - Draw, select, edit points, erase, and work in layers with full undo
+- Recolour a whole drawing, or every line of one colour, in two taps
 - Compare the original, the scan, the lines and the result
 - Save in the browser, open and write `.truestroke` files
 - Export PNG, JPG, WebP, SVG and PDF

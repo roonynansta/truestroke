@@ -1,4 +1,14 @@
-import type { ExtractParams, RasterLayer, RefineParams, ScanGeometry, ScanState, ToneParams, TrueStrokeDocument, VectorLayer } from '@truestroke/core';
+import type {
+  ExtractParams,
+  RasterLayer,
+  RefineParams,
+  ScanGeometry,
+  ScanState,
+  ToneParams,
+  TrueStrokeDocument,
+  VectorLayer,
+  VectorObject,
+} from '@truestroke/core';
 import {
   DEFAULT_EXTRACT,
   DEFAULT_GEOMETRY,
@@ -280,7 +290,9 @@ export async function extractLines(force = false): Promise<boolean> {
   const params = doc.scan.extract;
   const out = await working('Finding lines', (progress) => engine.run('extract', { scan, params }, progress));
   if (!out || run !== extractRun || currentDoc()?.id !== doc.id) return false;
-  const lostEdits = objectsOfRole(currentDoc()!, 'refined').filter((o) => o.edited).length;
+  const traced = new Map(objectsOfRole(currentDoc()!, 'extracted').map((o) => [o.id, o.color]));
+  const recolored = (o: VectorObject) => !!o.sources?.length && o.sources.every((id) => traced.has(id) && traced.get(id) !== o.color);
+  const lostEdits = objectsOfRole(currentDoc()!, 'refined').filter((o) => o.edited || recolored(o)).length;
   patch((d) => ({
     ...d,
     scan: { ...d.scan!, gaps: out.gaps, stats: out.stats, extractKey: key, refineKey: null },

@@ -110,7 +110,7 @@ export function useShortcuts(): void {
         else if (k === 'y') act(redoStep);
         else if (k === 's') act(() => void saveProject(true));
         else if (k === 'e') act(() => app.set({ dialog: 'export' }));
-        else if (ed.stage === 'draw' && k === 'a') act(selectAll);
+        else if (ed.stage === 'draw' && k === 'a') act(() => selectAll());
         else if (ed.stage === 'draw' && k === 'd') act(duplicateSelected);
         return;
       }
