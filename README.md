@@ -89,7 +89,7 @@ scripts                   Test drawings, benchmark, contact sheets
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | JPG, PNG, WebP, BMP up to 80 MB, and `.truestroke` | PNG, WebP (with or without background), JPG, SVG with real curves, PDF with real curves, `.truestroke` |
 
-HEIC photos from an iPhone open only where the browser itself can read them, which today means Safari.
+iPhone photos in HEIC format are not opened, because most browsers cannot read them. Save them as JPEG first.
 
 ## Offline and private
 
