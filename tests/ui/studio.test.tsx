@@ -541,6 +541,7 @@ describe('projects on the home screen', () => {
     await waitFor(() => screen.getByRole('button', { name: 'Open Second' }));
     await menu('Second');
     await item('Delete');
+    await press('Delete');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Open Second' })).toBeNull());
     expect(await db.projects.count()).toBe(1);
   });

@@ -7,6 +7,7 @@ import { selectedObjects, useDoc, useEditor } from '../state/editor';
 import { newProject, packCurrent, toBlob } from '../state/projects';
 import { renderDocument } from '../canvas/compose';
 import { Dialog, keyText, Segments, Slider, Switch } from '../ui/kit';
+import { saveFile } from '../platform/save';
 import { SHORTCUTS } from './shortcuts';
 
 const close = () => useApp.getState().set({ dialog: null });
@@ -109,16 +110,6 @@ const FORMATS: { value: Format; label: string; about: string }[] = [
 ];
 const MAX_SIDE = 12000;
 
-export function save(blob: Blob, name: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-}
-
 export function ExportDialog() {
   const doc = useDoc(),
     chosen = selectedObjects().length,
@@ -185,7 +176,7 @@ export function ExportDialog() {
         if (blob.type !== type) throw new Error(`This browser cannot write ${format.toUpperCase()} files. Choose PNG instead.`);
         ext = format === 'jpeg' ? 'jpg' : format;
       }
-      save(blob, `${name.trim() || 'drawing'}.${ext}`);
+      if (!(await saveFile(blob, `${name.trim() || 'drawing'}.${ext}`))) return;
       toast(`Exported ${name.trim() || 'drawing'}.${ext}`);
       close();
     } catch (e) {
@@ -385,6 +376,30 @@ export function ShortcutsDialog() {
           </section>
         ))}
       </div>
+    </Dialog>
+  );
+}
+
+export function QuestionDialog() {
+  const q = useApp((s) => s.question);
+  if (!q) return null;
+  return (
+    <Dialog
+      title={q.title}
+      onClose={() => q.answer(false)}
+      width={400}
+      footer={
+        <>
+          <button className="btn" autoFocus onClick={() => q.answer(false)}>
+            Cancel
+          </button>
+          <button className="btn danger" onClick={() => q.answer(true)}>
+            {q.yes}
+          </button>
+        </>
+      }
+    >
+      <p>{q.text}</p>
     </Dialog>
   );
 }

@@ -4,7 +4,7 @@ import { useApp } from './state/app';
 import { openAny, startAutosave } from './state/projects';
 import { Home, IMAGE_TYPES } from './home/Home';
 import { Editor } from './editor/Editor';
-import { ExportDialog, NewDialog, SettingsDialog, ShortcutsDialog } from './editor/dialogs';
+import { ExportDialog, NewDialog, QuestionDialog, SettingsDialog, ShortcutsDialog } from './editor/dialogs';
 import { IconButton, Tooltips } from './ui/kit';
 
 export function App() {
@@ -86,6 +86,7 @@ export function App() {
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'shortcuts' && <ShortcutsDialog />}
       {dialog === 'export' && screen === 'editor' && <ExportDialog />}
+      <QuestionDialog />
       <div className="toasts" role="region" aria-label="Messages">
         {updateReady && (
           <div className="toast" role="status">

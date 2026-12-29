@@ -129,8 +129,18 @@ function show(doc: TrueStrokeDocument, createdAt: number, saved: 'saved' | 'unsa
 export async function leaveProject(): Promise<void> {
   if (useEditor.getState().saved !== 'saved' && useApp.getState().settings.autosave) {
     clearTimeout(timer);
-    if (!(await saveProject()) && !confirm('This project could not be saved in this browser. Leave it anyway?')) return;
-  } else if (useEditor.getState().saved !== 'saved' && !confirm('Leave without saving? Changes since the last save will be lost.')) return;
+    if (
+      !(await saveProject()) &&
+      !(await useApp
+        .getState()
+        .ask('Leave without saving?', 'This project could not be saved in this browser. Export it to a file first if you want to keep it.', 'Leave'))
+    )
+      return;
+  } else if (
+    useEditor.getState().saved !== 'saved' &&
+    !(await useApp.getState().ask('Leave without saving?', 'Changes since the last save will be lost.', 'Leave'))
+  )
+    return;
   closeDocument();
   clearAssets();
   useApp.getState().set({ screen: 'home', dialog: null });

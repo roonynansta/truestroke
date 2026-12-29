@@ -23,7 +23,17 @@ export interface Toast {
   action?: { label: string; run: () => void };
 }
 
+export interface Question {
+  title: string;
+  text: string;
+  yes: string;
+  answer: (ok: boolean) => void;
+}
+
 interface AppState {
+  question: Question | null;
+  /** Asks before something that cannot be undone. */
+  ask: (title: string, text: string, yes: string) => Promise<boolean>;
   screen: 'home' | 'editor';
   dialog: DialogName;
   settings: Settings;
@@ -58,6 +68,21 @@ export const useApp = create<AppState>((set, get) => ({
   settings: load(),
   toasts: [],
   updateReady: false,
+  question: null,
+  ask: (title, text, yes) =>
+    new Promise((ok) =>
+      set({
+        question: {
+          title,
+          text,
+          yes,
+          answer: (v) => {
+            set({ question: null });
+            ok(v);
+          },
+        },
+      }),
+    ),
   set: (p) => set(p),
   setSettings: (p) => {
     const settings = { ...get().settings, ...p };

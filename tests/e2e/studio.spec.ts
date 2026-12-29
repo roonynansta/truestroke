@@ -1,0 +1,262 @@
+import { blank, button, download, drag, draw, expect, importPhoto, refine, SAMPLE, strokeCount, test, trace } from './kit';
+
+test('home screen offers every way to start', async ({ page }) => {
+  await page.goto('./');
+  for (const n of [/Import a drawing/, /New blank drawing/, /Open project file/, 'Settings', 'Keyboard shortcuts']) await expect(button(page, n)).toBeVisible();
+  await expect(page.getByText('by DS Studio')).toBeVisible();
+  await expect(page.getByText('Refined strokes')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/This is a sample, not your work/)).toBeVisible();
+});
+
+test('blank drawing: every tool leaves a mark, and shortcuts switch tools', async ({ page }) => {
+  await blank(page);
+  const tools: [string, string, [number, number][]][] = [
+    [
+      'n',
+      'Pencil',
+      [
+        [0.3, 0.2],
+        [0.5, 0.3],
+      ],
+    ],
+    [
+      'p',
+      'Pen',
+      [
+        [0.3, 0.3],
+        [0.5, 0.4],
+      ],
+    ],
+    [
+      'b',
+      'Brush',
+      [
+        [0.3, 0.4],
+        [0.5, 0.5],
+      ],
+    ],
+    [
+      'l',
+      'Line',
+      [
+        [0.3, 0.5],
+        [0.5, 0.6],
+      ],
+    ],
+    [
+      'r',
+      'Rectangle',
+      [
+        [0.6, 0.2],
+        [0.7, 0.3],
+      ],
+    ],
+    [
+      'o',
+      'Ellipse',
+      [
+        [0.6, 0.4],
+        [0.7, 0.5],
+      ],
+    ],
+  ];
+  for (const [i, [k, name, pts]] of tools.entries()) {
+    await page.keyboard.press(k);
+    await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await drag(page, pts);
+    expect(await strokeCount(page)).toBe(i + 1);
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.locator('.status')).toContainText('6 selected');
+  await page.keyboard.press('ControlOrMeta+d');
+  await page.keyboard.press('Escape');
+  expect(await strokeCount(page)).toBe(12);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await strokeCount(page)).toBe(6);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await strokeCount(page)).toBe(12);
+});
+
+test('layers: create, rename, hide, reorder, delete', async ({ page }) => {
+  await blank(page);
+  await button(page, 'Add layer').click();
+  await page.getByRole('menuitem', { name: 'Stroke layer' }).click();
+  await button(page, 'Layer 2').dblclick();
+  await page.getByLabel('Layer name').fill('Inks');
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Inks')).toBeVisible();
+  await page.keyboard.press('p');
+  await drag(page, [
+    [0.4, 0.4],
+    [0.6, 0.5],
+  ]);
+  expect(await strokeCount(page)).toBe(1);
+  await button(page, 'Hide Inks').click();
+  expect(await strokeCount(page)).toBe(0);
+  await button(page, 'Show Inks').click();
+  await page.locator('.layer', { hasText: 'Inks' }).dragTo(page.locator('.layer', { hasText: 'Layer 1' }));
+  await expect(page.locator('.layer').last()).toContainText('Inks');
+  await button(page, 'Layer actions').click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(button(page, 'Inks')).toHaveCount(0);
+});
+
+test('the original photograph stays protected', async ({ page }) => {
+  await importPhoto(page, SAMPLE('hatched-pear'));
+  await trace(page);
+  await refine(page);
+  await draw(page);
+  await button(page, 'Original Photograph').click();
+  await button(page, 'Unlock Original Photograph').click();
+  await expect(page.getByText('stays protected')).toBeVisible();
+  await button(page, 'Layer actions').click();
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled();
+});
+
+test('modes change the result and a running job can be stopped', async ({ page }) => {
+  await importPhoto(page, SAMPLE('bracket'));
+  await trace(page);
+  const text = () => page.locator('.status').textContent(),
+    first = await text();
+  await page.getByText('Fine line art').click();
+  await expect.poll(text, { timeout: 30_000 }).not.toBe(first);
+  await page.getByText('Rough concept').click();
+  const stop = button(page, 'Stop');
+  await stop.click({ timeout: 10_000 });
+  await expect(page.getByText('Stopped. Nothing was changed.')).toBeVisible();
+  await button(page, 'Trace again').click();
+  await expect(button(page, 'Refine these lines')).toBeEnabled({ timeout: 30_000 });
+});
+
+test('broken, unsupported and empty files get a plain explanation', async ({ page }) => {
+  await page.goto('./');
+  const input = page.locator('#photo-input'),
+    project = page.locator('#project-input');
+  await input.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  await expect(page.getByText(/could not be read/)).toBeVisible();
+  await input.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(page.getByText(/opens PNG, JPEG, WebP and BMP/)).toBeVisible();
+  await project.setInputFiles({ name: 'bad.truestroke', mimeType: 'application/zip', buffer: Buffer.from('junk') });
+  await expect(page.getByText('This is not a TrueStroke project file.')).toBeVisible();
+  await expect(button(page, /Import a drawing/)).toBeVisible();
+});
+
+test('a dropped picture opens', async ({ page }) => {
+  await page.goto('./');
+  const data = await page.evaluateHandle(async () => {
+    const b = await (await fetch('./samples/brush-fish.jpg')).blob(),
+      t = new DataTransfer();
+    t.items.add(new File([b], 'fish.jpg', { type: 'image/jpeg' }));
+    return t;
+  });
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: data });
+  await expect(page.getByText('Drop your drawing to open it')).toBeVisible();
+  await page.dispatchEvent('body', 'drop', { dataTransfer: data });
+  await expect(page.getByLabel('Project name')).toHaveValue('fish', { timeout: 20_000 });
+});
+
+test('works offline after the first visit', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const [k] = await caches.keys();
+          return k ? (await (await caches.open(k)).keys()).length : 0;
+        }),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(10);
+  await page.reload();
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('#photo-input').setInputFiles(SAMPLE('leafy-sprig'));
+  await trace(page);
+  await refine(page);
+  await draw(page);
+  expect(await strokeCount(page)).toBeGreaterThan(20);
+  await button(page, 'Export').click();
+  const d = page.getByRole('dialog', { name: 'Export' });
+  expect((await download(page, () => d.getByRole('button', { name: 'Export', exact: true }).click())).name).toMatch(/\.png$/);
+  await context.setOffline(false);
+});
+
+test('unsaved work comes back after a crash', async ({ page, context }) => {
+  await blank(page);
+  await page.keyboard.press('p');
+  await drag(page, [
+    [0.3, 0.3],
+    [0.6, 0.5],
+  ]);
+  await expect(button(page, 'Saved in this browser')).toBeVisible({ timeout: 15_000 });
+  const again = await context.newPage();
+  await again.goto('./');
+  await button(again, 'Open Untitled drawing').click();
+  await expect(again.locator('.status')).toContainText('1 strokes');
+});
+
+test('dialogs trap focus, close with Escape and return', async ({ page }) => {
+  await page.goto('./');
+  const s = button(page, 'Settings');
+  await s.click();
+  const d = page.getByRole('dialog', { name: 'Settings' });
+  await expect(d).toBeVisible();
+  for (let i = 0; i < 25; i++) await page.keyboard.press('Tab');
+  expect(
+    await page.evaluate(() => {
+      const a = document.activeElement;
+      return a === document.body || !!a?.closest('dialog');
+    }),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(d).toHaveCount(0);
+  await expect(s).toBeFocused();
+});
+
+test('every control has a name', async ({ page }) => {
+  await importPhoto(page);
+  await trace(page);
+  await refine(page);
+  await draw(page);
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('button, input:not([hidden]), select')]
+        .filter((e) => {
+          const i = e as HTMLInputElement;
+          return !(e.getAttribute('aria-label') || e.textContent?.trim() || i.labels?.length);
+        })
+        .map((e) => e.outerHTML.slice(0, 120)),
+    ),
+  ).toEqual([]);
+});
+
+for (const [w, h] of [
+  [512, 512],
+  [1024, 1024],
+  [2048, 2048],
+  [4000, 3000],
+] as const)
+  test(`handles a ${w} x ${h} picture`, async ({ page }) => {
+    await page.goto('./');
+    const bytes = await page.evaluate(
+      async ([w, h]) => {
+        const i = await createImageBitmap(await (await fetch('./samples/hatched-pear.jpg')).blob()),
+          c = new OffscreenCanvas(w, h),
+          x = c.getContext('2d')!;
+        x.fillStyle = '#faf9f5';
+        x.fillRect(0, 0, w, h);
+        const s = Math.min(w, h);
+        x.drawImage(i, (w - s) / 2, (h - s) / 2, s, s);
+        return [...new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer())];
+      },
+      [w, h] as const,
+    );
+    await page.locator('#photo-input').setInputFiles({ name: 'big.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+    const start = Date.now();
+    await trace(page);
+    console.log(`TIMING ${w}x${h}: prepare + trace ${Date.now() - start} ms`);
+    await refine(page);
+    await draw(page);
+    expect(await strokeCount(page)).toBeGreaterThan(3);
+  });

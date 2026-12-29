@@ -24,7 +24,7 @@ import type { ProjectRow } from '../state/db';
 import { db } from '../state/db';
 import { deleteProject, duplicateProject, listProjects, openAny, openProject, openSample, renameProject } from '../state/projects';
 import { drawObject } from '../canvas/compose';
-import { save } from '../editor/dialogs';
+import { saveFile } from '../platform/save';
 import { IconButton, keyText, Menu, MenuItem } from '../ui/kit';
 import { Logo } from '../ui/Logo';
 import { SAMPLES } from './samples';
@@ -148,8 +148,13 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [row.thumbnail]);
-  const remove = () => {
-    if (confirm(`Delete “${row.name}” from this browser? This cannot be undone.`)) void deleteProject(row.id).then(refresh);
+  const remove = async () => {
+    if (
+      await useApp
+        .getState()
+        .ask(`Delete “${row.name}”?`, 'It is removed from this browser and cannot be brought back. Export the project file first if you may need it.', 'Delete')
+    )
+      await deleteProject(row.id).then(refresh);
   };
   const pack = async () => {
     try {
@@ -160,7 +165,7 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
           bytes: new Uint8Array(await a.blob.arrayBuffer()),
         })),
       );
-      save(
+      void saveFile(
         new Blob([
           (await packProject({
             document: row.document,
@@ -219,7 +224,7 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
             Export project file
           </MenuItem>
           <hr />
-          <MenuItem icon={<Trash2 size={15} />} onClick={remove}>
+          <MenuItem icon={<Trash2 size={15} />} onClick={() => void remove()}>
             Delete
           </MenuItem>
         </Menu>

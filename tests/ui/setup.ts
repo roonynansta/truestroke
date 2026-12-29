@@ -7,7 +7,7 @@ import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import { createCanvas, Image, ImageData as NapiImageData, Path2D as NapiPath2D, DOMMatrix as NapiMatrix, loadImage } from '@napi-rs/canvas';
 import type { Canvas } from '@napi-rs/canvas';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach } from 'vitest';
 import { createEngineHost } from '../../apps/studio/src/engine/host';
 import type { Request } from '../../apps/studio/src/engine/protocol';
 
@@ -164,7 +164,6 @@ class InProcessWorker {
   }
 }
 g.Worker = InProcessWorker;
-vi.spyOn(window, 'confirm').mockReturnValue(true);
 afterEach(cleanup);
 
 const TOKENS: Record<string, string> = {
