@@ -17,12 +17,12 @@
 | Check                              | Result                                                              |
 | ---------------------------------- | ------------------------------------------------------------------- |
 | Type check, lint, formatting       | Clean                                                               |
-| Unit                               | 159 of 159 pass                                                     |
+| Unit                               | 196 of 196 pass                                                     |
 | Integration                        | 52 of 52 pass                                                       |
-| Studio in jsdom                    | 29 of 29 pass                                                       |
+| Studio in jsdom                    | 32 of 32 pass                                                       |
 | Production build and `check-build` | Pass                                                                |
-| Browser tests                      | 52 of 52 pass: Chromium, and the main paths in the others           |
-| Look in a real browser             | Five reviews of 70 to 100 screenshots each                          |
+| Browser tests                      | 55 of 55 pass: Chromium, and the main paths in the others           |
+| Look in a real browser             | Seven reviews of 70 to 120 screenshots each                         |
 | Real photographs                   | 1,039 run, 704 of them scored; two notebook pages and a logo by eye |
 
 Firefox and WebKit, the engine of Safari, run the full path from photo to exported file. The other browser tests run in Chromium only. Touch is tested with an emulated phone and tablet, not with a real one, and nothing has been tried with a real pen.

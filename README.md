@@ -17,9 +17,9 @@ _Left: input. Right: what the engine in this repository made from it with its de
 | ---------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
 | ![The photo beside the refined drawing](docs/media/studio-compare.png) | ![A logo traced as shapes](docs/media/studio-logo.png) | ![Layers on a phone](docs/media/studio-phone.png) |
 
-|                                                                                                     |                                                                                                 |
-| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| ![A sketched badge coloured with metal, stone, lava, grass and cloth](docs/media/studio-colour.jpg) | ![The same badge on a thumbnail template, with a sticker edge](docs/media/studio-templates.jpg) |
+|                                                                                                     |                                                                   |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![On a phone: clean lines, one tap of colour, and the finished badge](docs/media/studio-colour.jpg) | ![The templates that come with the app](docs/media/templates.jpg) |
 
 ## What it is for
 

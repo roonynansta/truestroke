@@ -346,7 +346,7 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
     // Another line close ahead of the end.
     const reach = Math.min(o.reach, long * 0.12 + w);
     const dir = heading(points, Math.max(10, w * 3));
-    let best: { line: number; cost: number; d: number } | null = null;
+    let best: { line: number; cost: number; d: number; cos: number } | null = null;
     const seen = new Set<number>();
     for (const s of near.around(x, y, x, y, reach)) {
       if (s.line === at || seen.has(s.line) || size[s.line]! < 4 * w) continue;
@@ -359,8 +359,10 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
       const l = input[s.line]!,
         m = l.points.length,
         stops = !l.closed && Math.min(Math.hypot(l.points[0]! - q.x, l.points[1]! - q.y), Math.hypot(l.points[m - 3]! - q.x, l.points[m - 2]! - q.y)) < w;
+      // Two lines that stop side by side, such as whiskers, are not heading for each other.
+      if (stops && cos < 0.75 && q.d > w * 1.5) continue;
       const cost = q.d / cos + (stops ? w * 1.5 : 0);
-      if (!best || cost < best.cost) best = { line: s.line, cost, d: q.d };
+      if (!best || cost < best.cost) best = { line: s.line, cost, d: q.d, cos };
     }
     // A tail beyond a crossing, unless going on to the next line is the shorter way.
     const most = Math.min(o.tail, long * (held && long > o.tail ? 0.35 : 0.12), best ? best.cost * 2.2 : Infinity);
@@ -388,7 +390,7 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
       bx = back[back.length - 3]!,
       by = back[back.length - 2]!,
       to = heading(back, Math.max(12, w * 4));
-    const far = Math.max(best.d, w) * 2.6;
+    const far = Math.max(best.d * 3.6, w * 2.6);
     let aim: { x: number; y: number; t: number } | null = null;
     const ray = [bx, by, bx + to.x * far, by + to.y * far] as const;
     for (const s of near.around(ray[0], ray[1], ray[2], ray[3], 1)) {
@@ -396,6 +398,8 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
       const c = crossing(ray, near.seg(s));
       if (c && c.t >= 0 && c.t <= 1 && (!aim || c.t < aim.t)) aim = { x: bx + to.x * far * c.t, y: by + to.y * far * c.t, t: c.t };
     }
+    // Going on straight never meets that line, and turning aside to it would draw a corner nobody drew.
+    if (!aim && best.cos < 0.75 && best.d > w * 1.5) return { points, rest: null };
     if (best.d > w * 0.75) led++;
     const target = aim ?? closestOn(input[best.line]!, bx, by);
     return { points: leadTo(back, target.x, target.y), rest: { on: best.line } };

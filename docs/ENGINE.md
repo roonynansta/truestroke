@@ -80,6 +80,8 @@ Two loose ends are joined when they are near, point at each other, have similar 
 | Pages with less than half of the arrows, boxes or words   |  93 |   4 |
 | Pages where the page finder cut off a part of the drawing | 124 |   6 |
 
+Version 1.2 changes how lines are smoothed, not how they are found. On every 22nd of these pages, 32 in all, it was measured again beside 1.1: arrows 86% both times, words 99% both times, boxes 94% instead of 95%, because small wobbly boxes move a little more.
+
 Not everything unmarked is a mistake: the frames and titles of the charts are not marked either. The worst of these photos also showed what to repair, so new photos may do a little less well.
 
 **186 pages of pen and pencil sketches** (oitkenmen, CC0) **and 149 drawings of screens** (Sketch2Code by Microsoft, MIT) have no marks. There, a second and much simpler look for ink says how much of it the traced lines cover (`scripts/many.ts`): 84.0% before and 90.3% now for the sketches, 96.1% and 98.0% for the screens.
