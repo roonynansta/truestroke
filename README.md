@@ -11,7 +11,11 @@ TrueStroke turns a photo of a drawing on paper into clean strokes you can edit. 
 
 _Left: input. Right: what the engine in this repository made from it with its default settings. The inputs are computer-made test drawings, not real photographs; see [Test drawings](tests/fixtures/README.md)._
 
-<!-- SCREENSHOTS -->
+![The studio: a cat drawn from a photo, one line opened to show its points](docs/media/studio-points.png)
+
+|                                                                        |                                                        |                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| ![The photo beside the refined drawing](docs/media/studio-compare.png) | ![A logo traced as shapes](docs/media/studio-logo.png) | ![Layers on a phone](docs/media/studio-phone.png) |
 
 ## What it is for
 

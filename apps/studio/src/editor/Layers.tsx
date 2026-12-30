@@ -8,7 +8,7 @@ import { change, endMerge, useDoc } from '../state/editor';
 import { drawLayer } from '../canvas/compose';
 import { IconButton, Menu, MenuItem, Slider } from '../ui/kit';
 
-const Thumb = memo(function Thumb({ layer, width, height }: { layer: Layer; width: number; height: number }) {
+const Thumb = memo(function Thumb({ layer, width, height, ground }: { layer: Layer; width: number; height: number; ground: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let timer = 0;
@@ -22,6 +22,9 @@ const Thumb = memo(function Thumb({ layer, width, height }: { layer: Layer; widt
         c.canvas.height = Math.max(1, height * k);
         c.scale(k, k);
         drawLayer(c, { ...layer, opacity: 1 }, { width, height });
+        // Thin lines all but vanish at this size. Laying the picture over itself brings them back.
+        c.resetTransform();
+        if (layer.type === 'vector') for (let i = 0; i < 2; i++) c.drawImage(c.canvas, 0, 0);
       }, 250);
     };
     draw();
@@ -34,7 +37,7 @@ const Thumb = memo(function Thumb({ layer, width, height }: { layer: Layer; widt
   const empty = layer.type === 'vector' ? !layer.objects.length : !layer.asset && !layer.marks.length;
   return (
     <span className="layer-kind" aria-hidden>
-      {empty ? layer.type === 'vector' ? <Spline size={13} /> : <Image size={13} /> : <canvas ref={ref} />}
+      {empty ? layer.type === 'vector' ? <Spline size={13} /> : <Image size={13} /> : <canvas ref={ref} style={{ background: ground }} />}
     </span>
   );
 });
@@ -134,7 +137,7 @@ export function Layers() {
             >
               {l.visible ? <Eye size={15} /> : <EyeOff size={15} />}
             </IconButton>
-            <Thumb layer={l} width={doc.width} height={doc.height} />
+            <Thumb layer={l} width={doc.width} height={doc.height} ground={doc.background === 'transparent' ? '#ffffff' : doc.background} />
             {renaming === l.id ? (
               <input
                 className="input"
