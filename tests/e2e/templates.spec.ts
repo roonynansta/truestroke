@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { accessible, button, download, expect, LOGO, pick, tap, template, test } from './kit';
 
-test('a thumbnail from a template: words, a drawing, paint and a PNG', async ({ page }) => {
+test('a thumbnail from a template: words, a drawing, paint and a PNG', async ({ page, browserName }) => {
+  test.slow(browserName === 'webkit');
   await page.goto('./');
   await button(page, 'Thumbnail or logo template').click();
   await expect(button(page, /^Versus/).locator('canvas')).toBeVisible();

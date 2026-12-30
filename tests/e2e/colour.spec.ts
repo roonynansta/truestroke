@@ -12,7 +12,9 @@ const patch = (page: Page) =>
     return sum.map((v) => Math.round((v * 40) / d.length) / 10);
   });
 
-test('a sketched badge gets colour, light and an export', async ({ page }) => {
+test('a sketched badge gets colour, light and an export', async ({ page, browserName }) => {
+  // Without a graphics card WebKit paints several times slower than the others.
+  test.slow(browserName === 'webkit');
   await toColour(page);
   const plain = await patch(page);
   await pick(page, 'Lava');
