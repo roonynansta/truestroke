@@ -1,0 +1,24 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "versus",
+  "name": "Versus",
+  "about": "Two sides and a flash of lightning between them",
+  "author": "DS Studio",
+  "kind": "thumbnail",
+  "colours": "sky",
+  "parts": [
+    { "shape": "page", "look": "gradient", "color": "back", "color2": "deep", "angle": 0 },
+    { "shape": "polygon", "points": [[57, -1], [101, -1], [101, 101], [43, 101]], "look": "gradient", "color": "#ff8a3c", "color2": "#c3221f", "raise": 0 },
+    { "shape": "rays", "x": 22, "y": 55, "count": 16, "turn": 5, "inside": [[-1, -1], [57, -1], [43, 101], [-1, 101]], "color": "#ffffff", "opacity": 0.16 },
+    { "shape": "rays", "x": 78, "y": 55, "count": 16, "turn": 5, "inside": [[57, -1], [101, -1], [101, 101], [43, 101]], "color": "#ffffff", "opacity": 0.16 },
+    { "shape": "bolt", "x": 50, "width": 5, "front": true, "look": "glossy", "color": "pop", "color2": "#ff9a1f", "outline": { "color": "ink", "width": 1.8 } },
+    { "text": "VS", "font": "bangers", "x": 39, "y": 30, "width": 22, "height": 34, "look": "glossy", "color": "#ffffff", "color2": "#cfdcf5", "outline": { "color": "ink", "width": 2.4 }, "block": { "color": "deep", "x": 0.96, "y": 3.2, "edge": { "color": "ink", "width": 1.6 } } },
+    { "text": "THEM", "font": "bangers", "x": 7, "y": 76, "width": 28, "height": 15, "color": "#ffffff", "outline": { "color": "ink", "width": 1.12 }, "block": { "color": "deep", "x": 0.45, "y": 1.5, "edge": { "color": "ink", "width": 0.75 } } },
+    { "text": "YOU", "font": "bangers", "x": 60, "y": 76, "width": 22, "height": 15, "color": "#ffffff", "outline": { "color": "ink", "width": 1.12 }, "block": { "color": "deep", "x": 0.45, "y": 1.5, "edge": { "color": "ink", "width": 0.75 } } }
+  ],
+  "spots": [
+    { "x": 5, "y": 6, "width": 33, "height": 68 },
+    { "x": 63, "y": 6, "width": 33, "height": 68 }
+  ]
+}

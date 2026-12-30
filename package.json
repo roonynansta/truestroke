@@ -1,6 +1,6 @@
 {
   "name": "truestroke",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Turn photographs of paper drawings into clean, editable strokes. Refined, not regenerated.",
   "license": "UNLICENSED",
@@ -29,6 +29,7 @@
     "bench:pens": "tsx scripts/bench-ink.ts",
     "test:ui": "vitest run tests/ui",
     "licenses": "tsx scripts/licenses.ts",
+    "templates": "tsx scripts/templates.ts",
     "check-build": "tsx scripts/check-build.ts"
   },
   "devDependencies": {

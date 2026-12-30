@@ -1,0 +1,20 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "logo-shield",
+  "name": "Club badge",
+  "about": "A shield with a banner for the name",
+  "author": "DS Studio",
+  "kind": "logo",
+  "colours": "night",
+  "parts": [
+    { "shape": "shield", "x": 27.75, "y": 3, "width": 44.5, "height": 92, "look": "metal", "color": "#ffe07a", "color2": "#c8740e", "outline": { "color": "ink", "width": 1.8 } },
+    { "shape": "shield", "x": 30.6, "y": 8.8, "width": 38.8, "height": 80.5, "look": "sunk", "color": "back", "color2": "deep", "outline": { "color": "ink", "width": 1.2 } },
+    { "shape": "ribbon-tails", "x": 20, "y": 57, "width": 60, "height": 17, "front": true, "look": "glossy", "color": "#c91f35", "color2": "#7d0a20", "raise": 0.4, "shine": 0.3, "outline": { "color": "ink", "width": 1.6 } },
+    { "shape": "ribbon", "x": 20, "y": 57, "width": 60, "height": 17, "front": true, "look": "glossy", "color": "#ff5a4c", "color2": "#b3121f", "raise": 0.45, "shine": 0.55, "outline": { "color": "ink", "width": 1.6 } },
+    { "text": "YOUR GAME", "font": "black-ops-one", "x": 23, "y": 60.5, "width": 54, "height": 10, "look": "glossy", "color": "#ffffff", "color2": "#cfdcf5", "outline": { "color": "ink", "width": 0.9 } }
+  ],
+  "spots": [
+    { "x": 37, "y": 13, "width": 26, "height": 41 }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "logo-arch",
+  "name": "Arched name",
+  "about": "A name in an arch over a second line",
+  "author": "DS Studio",
+  "kind": "logo",
+  "colours": "sun",
+  "parts": [
+    { "text": "SUPER", "font": "luckiest-guy", "x": 16, "y": 6, "width": 68, "height": 44, "curve": 32, "look": "glossy", "color": "pop", "color2": "back", "outline": { "color": "ink", "width": 2.55 }, "block": { "color": "deep", "x": 1.02, "y": 3.4, "edge": { "color": "ink", "width": 1.7 } } },
+    { "text": "STAR GAME", "font": "bungee", "x": 20, "y": 57, "width": 60, "height": 16, "look": "glossy", "color": "#ffffff", "color2": "#cfdcf5", "outline": { "color": "ink", "width": 1.27 }, "block": { "color": "deep", "x": 0.51, "y": 1.7, "edge": { "color": "ink", "width": 0.85 } } }
+  ],
+  "spots": [
+    { "x": 40, "y": 77, "width": 20, "height": 22 }
+  ]
+}

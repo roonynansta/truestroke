@@ -230,3 +230,47 @@ it('carries the open drawing into a template', async () => {
   // The drawing it came from was kept.
   expect((await db.projects.toArray()).map((p) => p.name)).toContain('Rocket');
 });
+
+it('takes a template file from someone else, and says what is wrong with a faulty one', async () => {
+  await db.templates.clear();
+  render(<App />);
+  await press('Thumbnail or logo template');
+  const give = (name: string, text: string) =>
+      act(async () => {
+        fireEvent.change(document.querySelector('#template-input')!, { target: { files: [new File([text], name)] } });
+        await new Promise((r) => setTimeout(r, 60));
+      }),
+    file = (extra: object) => JSON.stringify({ format: 'truestroke-template', version: 1, id: 'giant', name: 'Giant', about: 'One word', author: 'Ada', kind: 'icon', colours: 'sky', parts: [{ shape: 'page', color: 'back' }, { text: 'GO', x: 10, y: 60, width: 80, height: 30, color: '#ffffff', ...extra }] }); // prettier-ignore
+  await give('giant.json', file({ colr: 'back' }));
+  expect(screen.getByRole('alert').textContent).toContain('Part 2: "colr" is not known here. Did you mean "color"?');
+  expect(screen.queryByText('Giant')).toBeNull();
+  await give('giant.json', file({}));
+  expect(screen.queryByRole('alert')).toBeNull();
+  // It is an icon, so the dialog shows icons now.
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Game icon' }).checked).toBe(true);
+  screen.getByText('From a file, by Ada');
+  expect(await db.templates.count()).toBe(1);
+  await press(/^Giant/);
+  await waitFor(() => expect(currentDoc()?.width).toBe(512));
+  expect(words().map((o) => o.text!.value)).toEqual(['GO']);
+});
+
+it('saves a page as a template file and offers it from then on', async () => {
+  await db.templates.clear();
+  let saved: Blob | undefined;
+  const url = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => ((saved = b as Blob), 'blob:x'));
+  await open(/^Big words/);
+  await press('More');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save page as template' }));
+  });
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  type('Name', 'My shout');
+  type('What is on it, in one line', 'Two words');
+  type('Made by', 'Ada');
+  await press('Save template file');
+  await waitFor(() => expect(useApp.getState().dialog).toBe(null));
+  url.mockRestore();
+  expect(JSON.parse(await saved!.text())).toMatchObject({ format: 'truestroke-template', id: 'my-shout', author: 'Ada', kind: 'thumbnail' });
+  expect((await db.templates.toArray()).map((t) => t.id)).toEqual(['my-shout']);
+});

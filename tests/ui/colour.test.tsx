@@ -58,7 +58,7 @@ it('colours a scanned badge: fill, change, move the light, undo, save', async ()
 
   await at(150, 300);
   await waitFor(() => expect(fills()).toHaveLength(1), { timeout: 10_000 });
-  expect(fills()[0]).toMatchObject({ origin: 'fill', fill: { material: 'gold' } });
+  expect(fills()[0]).toMatchObject({ origin: 'fill', fill: { material: 'glossy' } });
   expect(currentDoc()!.light?.on).toBe(true);
   // The colour lies under the lines.
   const roles = currentDoc()!.layers.map((l) => l.role);

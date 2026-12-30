@@ -1,0 +1,25 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "match-day",
+  "name": "Match day",
+  "about": "A pitch under floodlights with a score",
+  "author": "DS Studio",
+  "kind": "thumbnail",
+  "colours": "grass",
+  "parts": [
+    { "shape": "page", "look": "gradient", "color": "#0b1430", "color2": "#2d4a8a" },
+    { "shape": "polygon", "points": [[10, -1], [16, -1], [62, 62], [20, 62]], "color": "#ffffff", "opacity": 0.12 },
+    { "shape": "polygon", "points": [[84, -1], [90, -1], [80, 62], [38, 62]], "color": "#ffffff", "opacity": 0.12 },
+    { "shape": "box", "x": -1, "y": 60, "width": 102, "height": 41, "look": "pitch", "color": "back", "color2": "deep", "scale": 2, "raise": 0, "angle": 90 },
+    { "shape": "box", "x": -1, "y": 60, "width": 102, "height": 1.2, "color": "#ffffff" },
+    { "shape": "ellipse", "x": 8.5, "y": -3.4, "width": 9, "height": 10.7, "look": "glow", "color": "#ffffff", "color2": "#ffe9a8", "raise": 0 },
+    { "shape": "ellipse", "x": 82.5, "y": -3.4, "width": 9, "height": 10.7, "look": "glow", "color": "#ffffff", "color2": "#ffe9a8", "raise": 0 },
+    { "text": "LAST MINUTE!", "font": "anton", "x": 5, "y": 10, "width": 58, "height": 24, "slant": 8, "look": "glossy", "color": "pop", "color2": "#ff9a1f", "outline": { "color": "ink", "width": 1.57 }, "block": { "color": "deep", "x": 0.63, "y": 2.1, "edge": { "color": "ink", "width": 1.05 } } },
+    { "shape": "box", "x": 6, "y": 68, "width": 32, "height": 22, "round": 3.5, "front": true, "look": "sunk", "color": "#1c2530", "color2": "#0b0f14", "outline": { "color": "#ffffff", "width": 1 } },
+    { "text": "3 - 2", "font": "black-ops-one", "x": 9.5, "y": 71.5, "width": 25, "height": 15, "color": "#ffffff" }
+  ],
+  "spots": [
+    { "x": 60, "y": 14, "width": 36, "height": 84 }
+  ]
+}

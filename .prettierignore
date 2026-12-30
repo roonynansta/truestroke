@@ -4,3 +4,4 @@ package-lock.json
 tests/fixtures
 apps/studio/public
 apps/studio/public/fonts
+templates/*.json

@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Type } from 'lucide-react';
-import type { PageNote, PageSize, Palette, TemplateId, TrueStrokeDocument } from '@truestroke/core';
-import { checkPage, fromTemplate, fullBounds, PAGE_SIZES, PALETTES, SHOWN_AT, TEMPLATES, timeStamp } from '@truestroke/core';
+import { FileDown, FileJson, ImagePlus, Trash2, Type } from 'lucide-react';
+import type { PageNote, PageSize, Palette, TrueStrokeDocument } from '@truestroke/core';
+import { checkPage, fromTemplate, fullBounds, followsPalette, kindOf, PAGE_SIZES, paletteOf, PALETTES, SHOWN_AT, timeStamp } from '@truestroke/core';
 import { useApp } from '../state/app';
 import type { ProjectRow } from '../state/db';
 import { unpack } from '../state/db';
 import { select, setView, useDoc, useEditor } from '../state/editor';
+import type { Entry } from '../state/library';
+import { addTemplateFile, allTemplates, loadOwnTemplates, removeTemplate, saveAsTemplate, useLibrary } from '../state/library';
 import { listProjects } from '../state/projects';
 import { carriedNow, dropCarried, openTemplate, placePicture, placeProject, templateFonts } from '../state/templates';
 import { addText } from '../state/text';
 import { renderDocument } from '../canvas/compose';
-import { Dialog, Section, Segments, Switch } from '../ui/kit';
+import { Dialog, IconButton, Section, Segments, Switch } from '../ui/kit';
 
 const close = () => {
   dropCarried();
@@ -20,15 +22,15 @@ const close = () => {
 const pictures = new Map<string, HTMLCanvasElement>();
 /** One after another, so that a phone never paints them all at once. */
 let queue: Promise<unknown> = Promise.resolve();
-function preview(id: TemplateId, size: PageSize, palette: Palette | undefined, wanted: () => boolean): Promise<HTMLCanvasElement | null> {
-  const key = `${id} ${size.width} ${palette?.id ?? ''}`,
+function preview({ key: own, template }: Entry, size: PageSize, palette: Palette | undefined, wanted: () => boolean): Promise<HTMLCanvasElement | null> {
+  const key = `${own} ${size.width} ${palette?.id ?? ''}`,
     have = pictures.get(key);
   if (have) return Promise.resolve(have);
   const p = queue.then(async () => {
     // Lets the dialog answer to a tap between two pictures.
     await new Promise((r) => setTimeout(r));
     if (!wanted()) return null;
-    const c = await renderDocument(fromTemplate({ id, size, ...(palette ? { palette } : {}) }, await templateFonts(id)), {
+    const c = await renderDocument(fromTemplate({ template, size, ...(palette ? { palette } : {}) }, await templateFonts(template)), {
       maxSide: size.width === size.height ? 260 : 400,
       quick: true,
     });
@@ -39,12 +41,12 @@ function preview(id: TemplateId, size: PageSize, palette: Palette | undefined, w
   return p;
 }
 
-function Preview({ id, size, palette }: { id: TemplateId; size: PageSize; palette: Palette | undefined }) {
+function Preview({ entry, size, palette }: { entry: Entry; size: PageSize; palette: Palette | undefined }) {
   const ref = useRef<HTMLCanvasElement>(null),
     [failed, setFailed] = useState(false);
   useEffect(() => {
     let on = true;
-    preview(id, size, palette, () => on).then(
+    preview(entry, size, palette, () => on).then(
       (c) => {
         const to = ref.current;
         if (!on || !c || !to) return;
@@ -57,7 +59,7 @@ function Preview({ id, size, palette }: { id: TemplateId; size: PageSize; palett
     return () => {
       on = false;
     };
-  }, [id, size, palette]);
+  }, [entry, size, palette]);
   return failed ? <span className="note">No picture</span> : <canvas ref={ref} aria-hidden style={{ aspectRatio: `${size.width} / ${size.height}` }} />;
 }
 
@@ -65,8 +67,14 @@ export function TemplateDialog() {
   const [size, setSize] = useState<PageSize>(PAGE_SIZES[0]),
     [palette, setPalette] = useState<Palette | undefined>(),
     [busy, setBusy] = useState(false),
-    art = carriedNow();
-  const list = TEMPLATES.filter((t) => t.kind === size.kind);
+    art = carriedNow(),
+    file = useRef<HTMLInputElement>(null),
+    { own, problems } = useLibrary();
+  useEffect(() => {
+    void loadOwnTemplates();
+    return () => useLibrary.setState({ problems: null });
+  }, []);
+  const list = allTemplates(own).filter((e) => e.template.kind === size.kind);
   return (
     <Dialog title={art ? 'Put your drawing in a template' : 'Start from a template'} onClose={close} width={860}>
       <div className="made-for">
@@ -91,26 +99,124 @@ export function TemplateDialog() {
         ))}
       </div>
       <ul className={`templates ${size.kind}`}>
-        {list.map((t) => (
-          <li key={t.id}>
+        {list.map((e) => (
+          <li key={e.key}>
             <button
               type="button"
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                void openTemplate(t.id, size, palette ?? PALETTES.find((p) => p.id === t.palette)!).finally(() => setBusy(false));
+                void openTemplate(e.template, size, palette ?? paletteOf(e.template)).finally(() => setBusy(false));
               }}
             >
-              <Preview id={t.id} size={size} palette={palette} />
-              <b>{t.name}</b>
-              <small>{t.about}</small>
+              <Preview entry={e} size={size} palette={followsPalette(e.template) ? palette : undefined} />
+              <b>{e.template.name}</b>
+              <small>{e.template.about}</small>
             </button>
+            {e.own && (
+              <p className="own">
+                <span>From a file, by {e.template.author}</span>
+                <IconButton label={`Remove ${e.template.name}`} onClick={() => void removeTemplate(e)}>
+                  <Trash2 size={14} />
+                </IconButton>
+              </p>
+            )}
           </li>
         ))}
       </ul>
       <p className="note">
-        {size.width} × {size.height} px. The words, colours and every part can be changed. All of them were drawn for TrueStroke, so they are free to use.
+        {size.width} × {size.height} px. The words, colours and every part can be changed. The ones that come with the app were drawn for TrueStroke, so they
+        are free to use.
       </p>
+      <div className="template-file">
+        <button className="btn" type="button" onClick={() => file.current!.click()}>
+          <FileJson size={15} />
+          Add a template file
+        </button>
+        <span className="note">Made by you or by someone else. It stays on this device.</span>
+        <input
+          ref={file}
+          id="template-input"
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            const [f] = [...(e.target.files ?? [])];
+            e.target.value = '';
+            if (f)
+              void addTemplateFile(f).then((added) => {
+                if (added && added.template.kind !== size.kind) setSize(PAGE_SIZES.find((s) => s.kind === added.template.kind)!);
+              });
+          }}
+        />
+      </div>
+      {problems && (
+        <div className="template-problems" role="alert">
+          <b>{problems.file} needs a few changes first</b>
+          <ul>
+            {problems.list.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** Turns the open page into a template file that others can use. */
+export function SaveTemplateDialog() {
+  const doc = useDoc(),
+    [name, setName] = useState(''),
+    [about, setAbout] = useState(''),
+    [author, setAuthor] = useState(''),
+    [problems, setProblems] = useState<string[]>([]),
+    ready = name.trim() && about.trim() && author.trim();
+  return (
+    <Dialog title="Save this page as a template" onClose={() => useApp.getState().set({ dialog: null })} width={480}>
+      <form
+        className="template-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void saveAsTemplate({ name: name.trim(), about: about.trim(), author: author.trim() }).then((p) => setProblems(p ?? []));
+        }}
+      >
+        <label>
+          <span>Name</span>
+          <input className="input" value={name} maxLength={32} onChange={(e) => setName(e.target.value)} placeholder="Big boss" />
+        </label>
+        <label>
+          <span>What is on it, in one line</span>
+          <input
+            className="input"
+            value={about}
+            maxLength={90}
+            onChange={(e) => setAbout(e.target.value)}
+            placeholder="A giant face on the right, two words on the left"
+          />
+        </label>
+        <label>
+          <span>Made by</span>
+          <input className="input" value={author} maxLength={60} onChange={(e) => setAuthor(e.target.value)} placeholder="The name you want people to see" />
+        </label>
+        <p className="note">
+          You get a small file with the shapes, colours and words of this {{ thumbnail: 'thumbnail', icon: 'icon', logo: 'logo' }[kindOf(doc)]}. Photos and
+          pictures are never put in it. Use only what you made yourself: no logos or characters that belong to others.
+        </p>
+        {problems.length > 0 && (
+          <div className="template-problems" role="alert">
+            <ul>
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <button className="btn primary" type="submit" disabled={!ready}>
+          <FileDown size={15} />
+          Save template file
+        </button>
+      </form>
     </Dialog>
   );
 }

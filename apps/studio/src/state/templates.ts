@@ -1,15 +1,15 @@
-import type { FontData, Palette, Rect, TemplateId, TrueStrokeDocument, VectorObject, PageSize } from '@truestroke/core';
+import type { FontData, Palette, Rect, Template, TrueStrokeDocument, VectorObject, PageSize } from '@truestroke/core';
 import {
   artworkOf,
   createId,
   createObject,
+  fontsOf,
   fromTemplate,
   layerByRole,
   maskPaths,
   objectBounds,
   placeInto,
   rectPath,
-  TEMPLATES,
   transformObject,
   vectorLayer,
 } from '@truestroke/core';
@@ -56,15 +56,15 @@ export function carryDrawing(): void {
   else useApp.getState().set({ dialog: 'templates' });
 }
 
-export async function templateFonts(id: TemplateId): Promise<(id: string) => FontData> {
-  const list = await Promise.all(TEMPLATES.find((t) => t.id === id)!.fonts.map(loadFont));
+export async function templateFonts(t: Template): Promise<(id: string) => FontData> {
+  const list = await Promise.all(fontsOf(t).map(loadFont));
   return (font) => list.find((f) => f.id === font) ?? list[0]!;
 }
 
 /** Opens a new page made from a template, with the carried drawing in its place. */
-export async function openTemplate(id: TemplateId, size: PageSize, palette: Palette): Promise<void> {
+export async function openTemplate(template: Template, size: PageSize, palette: Palette): Promise<void> {
   try {
-    const doc = fromTemplate({ id, size, palette }, await templateFonts(id)),
+    const doc = fromTemplate({ template, size, palette }, await templateFonts(template)),
       art = carried;
     if (useEditor.getState().history && useEditor.getState().saved !== 'saved' && !(await saveProject())) return;
     carried = null;

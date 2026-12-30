@@ -8,3 +8,4 @@ coverage
 .vite
 tests/fixtures/synthetic/*.png
 *.tsbuildinfo
+templates-preview.png

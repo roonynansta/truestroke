@@ -1,0 +1,17 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "one-idea",
+  "name": "One idea",
+  "about": "One word and lots of room for your drawing",
+  "author": "DS Studio",
+  "kind": "thumbnail",
+  "colours": "coal",
+  "parts": [
+    { "shape": "page", "look": "glow", "color": "back", "color2": "deep" },
+    { "text": "Why?", "font": "fredoka", "x": 6, "y": 30, "width": 38, "height": 36, "align": "left", "color": "word" }
+  ],
+  "spots": [
+    { "x": 46, "y": 6, "width": 50, "height": 94 }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "big-number",
+  "name": "Big number",
+  "about": "One huge number and a strip that says what it is",
+  "author": "DS Studio",
+  "kind": "thumbnail",
+  "colours": "night",
+  "parts": [
+    { "shape": "page", "look": "gradient", "color": "back", "color2": "deep" },
+    { "shape": "rays", "x": 30, "y": 42, "count": 20, "color": "#ffffff", "opacity": 0.1 },
+    { "text": "1,000", "font": "anton", "x": 5, "y": 9, "width": 56, "height": 46, "slant": 6, "look": "glossy", "color": "pop", "color2": "#ff9a1f", "outline": { "color": "ink", "width": 3 }, "block": { "color": "deep", "x": 1.08, "y": 3.6, "edge": { "color": "ink", "width": 2 } } },
+    { "shape": "polygon", "points": [[4.5, 66.5], [62, 63], [61, 83.5], [3.5, 87]], "front": true, "look": "glossy", "color": "#ff5a4c", "color2": "#b3121f", "raise": 0.45, "shine": 0.55, "outline": { "color": "ink", "width": 1.6 } },
+    { "text": "IN 24 HOURS", "font": "anton", "x": 8.5, "y": 68.5, "width": 48.5, "height": 13, "slant": 6, "color": "#ffffff" }
+  ],
+  "spots": [
+    { "x": 62, "y": 6, "width": 35, "height": 94 }
+  ]
+}

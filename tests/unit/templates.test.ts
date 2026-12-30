@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   artworkOf,
@@ -14,11 +15,14 @@ import {
   maskPaths,
   objectBounds,
   PAGE_SIZES,
-  PALETTES,
   placeInto,
   rectPath,
   setText,
-  TEMPLATES,
+  toTemplate,
+  readTemplate,
+  readPath,
+  writePath,
+  printTemplate,
   timeStamp,
   transformObject,
   translation,
@@ -26,41 +30,26 @@ import {
   vectorLayer,
 } from '@truestroke/core';
 import { packProject, unpackProject } from '@truestroke/project-format';
-import { drawPage, fontOf } from '../../scripts/lib/page';
+import { fontOf } from '../../scripts/lib/page';
+import { checkTemplateFile, templateFiles, templateOf } from '../../scripts/lib/templates';
 
-const cases = PAGE_SIZES.flatMap((size) => TEMPLATES.filter((t) => t.kind === size.kind).map((t) => [`${t.name}, ${size.name}`, t, size] as const));
+const TEMPLATES = templateFiles().map((f) => checkTemplateFile(f)),
+  cases = PAGE_SIZES.flatMap((size) =>
+    TEMPLATES.flatMap(({ template: t }) => (t && t.kind === size.kind ? [[`${t.name}, ${size.name}`, t, size] as const] : [])),
+  );
 
 describe('templates', () => {
-  it.each(cases)('%s is sound in every set of colours', async (_, t, size) => {
-    for (const palette of PALETTES) {
-      const d = fromTemplate({ id: t.id, size, palette }, fontOf),
-        objects = d.layers.flatMap((l) => (l.type === 'vector' ? l.objects : [])),
-        words = objects.filter((o) => o.text);
-      expect([d.width, d.height]).toEqual([size.width, size.height]);
-      expect(words.length).toBeGreaterThan(0);
-      for (const o of words) {
-        const b = fullBounds(o)!;
-        expect(b.x).toBeGreaterThan(0);
-        expect(b.y).toBeGreaterThan(0);
-        expect(b.x + b.width).toBeLessThan(d.width);
-        expect(b.y + b.height).toBeLessThan(d.height);
-        expect(o.locked).toBe(false);
-      }
-      for (const s of d.guide!.spots ?? []) expect(s.x >= 0 && s.y >= 0 && s.x + s.width <= d.width + 1 && s.y + s.height <= d.height + 1).toBe(true);
-      // Our own layouts keep to the advice the app gives.
-      const bare = drawPage({ ...d, layers: d.layers.map((l) => (l.type === 'vector' ? { ...l, objects: l.objects.filter((o) => !o.text) } : l)) }, 0.2),
-        g = bare.getContext('2d');
-      expect(
-        checkPage(d, (o) => {
-          const b = objectBounds(o)!,
-            p = g.getImageData(b.x * 0.2, b.y * 0.2, Math.max(1, b.width * 0.2), Math.max(1, b.height * 0.2)).data,
-            s = [0, 0, 0];
-          for (let i = 0; i < p.length; i += 4) for (let c = 0; c < 3; c++) s[c]! += p[i + c]! / (p.length / 4);
-          return s;
-        }),
-      ).toEqual([]);
-    }
-    const d = fromTemplate({ id: t.id, size }, fontOf),
+  // The same check as `npm run templates`: format, letters, edges of the page and the app's own advice, in all six sets.
+  it.each(templateFiles().map((f, i) => [f.split('/').pop()!, i] as const))('%s has nothing to put right', (_, i) => {
+    expect(TEMPLATES[i]!.problems).toEqual([]);
+  });
+  it('has a name of its own for each', () => {
+    const ids = TEMPLATES.map((t) => t.template!.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThan(12);
+  });
+  it.each(cases)('%s can be exported and stored', async (_, t, size) => {
+    const d = fromTemplate({ template: t, size }, fontOf),
       region = { x: 0, y: 0, width: d.width, height: d.height };
     expect(exportSvg(d, d.layers, { background: null, variableWidth: 'outline', layered: true, region, scale: 1 })).not.toMatch(/NaN|undefined/);
     expect(new TextDecoder('latin1').decode(exportPdf(d.layers, region, null, 400, d))).not.toMatch(/NaN|undefined/);
@@ -70,9 +59,117 @@ describe('templates', () => {
   });
 });
 
+describe('template files from other people', () => {
+  const good = () => ({
+    format: 'truestroke-template',
+    version: 1,
+    id: 'my-first',
+    name: 'My first',
+    about: 'A word on a red page',
+    author: 'Ada',
+    kind: 'thumbnail',
+    colours: 'sun',
+    parts: [
+      { shape: 'page', color: 'back' },
+      { text: 'HELLO', font: 'anton', x: 10, y: 20, width: 40, height: 30, color: '#ffffff' },
+    ] as Record<string, unknown>[],
+  });
+  it('reads a short one', () => {
+    const { template, problems } = readTemplate(JSON.stringify(good()));
+    expect(problems).toEqual([]);
+    expect(template).toMatchObject({ id: 'my-first', author: 'Ada', parts: [{ shape: 'page' }, { text: 'HELLO', align: 'center' }] });
+  });
+  it('reads the example in the guide', () => {
+    const [, example] = /```json\n([\s\S]*?)```/.exec(readFileSync('templates/README.md', 'utf8'))!;
+    expect(readTemplate(example!).problems).toEqual([]);
+  });
+  it('says what is wrong and where, all at once', () => {
+    const f = good();
+    f.parts.push(
+      { shape: 'sheild', x: 0, y: 0, width: 10, height: 10, color: 'back' },
+      { shape: 'box', x: 0, y: 0, width: 900, colour: 'back' },
+      { text: 'A', font: 'comic sans', x: 0, y: 0, width: 5, height: 5, color: 'orange' },
+      { shape: 'path', d: 'M 0 0 Q 1 1 2 2', color: '#ffffff' },
+    );
+    const { template, problems } = readTemplate({ ...f, id: 'My First', extra: 1 });
+    expect(template).toBeNull();
+    const all = problems.join('\n');
+    for (const part of [
+      '"extra" is not known here',
+      '"id" may hold small letters',
+      'Part 3: "shape" cannot be "sheild". Did you mean "shield"?',
+      'Part 4: "colour" is not known here. Did you mean "color"?',
+      'Part 4: "height" is missing.',
+      'Part 4: "width" is 900, and should be from 0 to 200.',
+      'Part 5: "font" cannot be "comic sans"',
+      'Part 5: "color" should be a colour',
+      'Part 6: "d" should be a path',
+    ])
+      expect(all).toContain(part);
+  });
+  it('turns away files that are hostile, huge or something else', () => {
+    for (const bad of [
+      '',
+      'hello',
+      '[]',
+      'null',
+      '{}',
+      '{"format":"truestroke-template","version":2}',
+      `{"format":"truestroke-template","version":1,"parts":${'['.repeat(5000)}${']'.repeat(5000)}}`,
+      'x'.repeat(500_000),
+      JSON.stringify({ ...good(), parts: Array(1000).fill({ shape: 'page', color: 'back' }) }),
+      JSON.stringify({ ...good(), parts: [{ shape: 'rays', x: 0, y: 0, count: 1e9, color: 'back' }] }),
+      JSON.stringify({ ...good(), parts: [{ shape: 'constructor', color: 'back' }] }),
+      JSON.stringify({ ...good(), parts: [{ shape: 'page', color: 'url(http://x)' }] }),
+      JSON.stringify({ ...good(), name: 'A\u202eB' }),
+      '{"format":"truestroke-template","version":1,"__proto__":{"x":1}}',
+    ]) {
+      const r = readTemplate(bad);
+      expect(r.template).toBeNull();
+      expect(r.problems.length).toBeGreaterThan(0);
+      expect(r.problems.length).toBeLessThanOrEqual(40);
+    }
+    expect(({} as { x?: number }).x).toBeUndefined();
+  });
+  it('writes curves and reads the same ones back', () => {
+    const p = linePath({ x: 10, y: 20 }, { x: 90, y: 40 }, 1),
+      round = readPath('M 10 50 C 10 20 90 20 90 50 C 90 80 10 80 10 50 Z')!;
+    expect(round).toHaveLength(1);
+    expect(round[0]!.closed).toBe(true);
+    expect(round[0]!.nodes).toHaveLength(2);
+    expect(round[0]!.nodes.every((n) => !n.corner)).toBe(true);
+    expect(writePath(round, (x, y) => [x, y])).toBe('M 10 50 C 10 20 90 20 90 50 C 90 80 10 80 10 50 Z');
+    expect(readPath(writePath([p], (x, y) => [x, y]))![0]!.nodes.map((n) => [n.x, n.y])).toEqual(p.nodes.map((n) => [n.x, n.y]));
+    expect(readPath('L 1 1')).toBeNull();
+  });
+  it('saves any page as a template that draws the same page', () => {
+    for (const { template: t } of TEMPLATES) {
+      const size = PAGE_SIZES.find((s) => s.kind === t!.kind)!,
+        d = fromTemplate({ template: t!, size }, fontOf),
+        { file, left } = toTemplate(d, { name: `Été ${t!.name}`, about: 'A copy', author: 'Ada' }),
+        r = readTemplate(printTemplate(file));
+      expect(r.problems).toEqual([]);
+      expect(left).toBe(0);
+      expect(r.template!.id).toBe(`ete-${t!.name.toLowerCase().replaceAll(' ', '-')}`);
+      const again = fromTemplate({ template: r.template!, size }, fontOf),
+        list = (q: typeof d) => q.layers.flatMap((l) => (l.type === 'vector' ? l.objects : []));
+      expect(list(again)).toHaveLength(list(d).length);
+      list(again).forEach((o, i) => {
+        const was = list(d)[i]!,
+          a = fullBounds(o)!,
+          b = fullBounds(was)!;
+        expect(o.color).toBe(was.color);
+        expect(o.text?.value).toBe(was.text?.value);
+        for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(size.width * 0.004);
+      });
+      expect(again.guide!.spots?.length ?? 0).toBe(d.guide!.spots?.length ?? 0);
+    }
+  });
+});
+
 describe('the small-size check', () => {
   const youtube = PAGE_SIZES[0],
-    page = () => fromTemplate({ id: 'plain', size: youtube }, fontOf);
+    page = () => fromTemplate({ template: templateOf('one-idea'), size: youtube }, fontOf);
   const change = (d: ReturnType<typeof page>, f: (o: ReturnType<typeof createObject>) => ReturnType<typeof createObject>) => ({
     ...d,
     layers: d.layers.map((l) => (l.type === 'vector' ? { ...l, objects: l.objects.map((o) => (o.text ? f(o) : o)) } : l)),

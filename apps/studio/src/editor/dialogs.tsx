@@ -403,7 +403,7 @@ export function SettingsDialog() {
         {kept && <p className="note">Protected: the browser will not clear them when space runs low.</p>}
       </div>
       <p className="note">
-        TrueStroke Studio 1.1 by DS Studio. Your drawings are processed on this device and never uploaded. It uses image processing and geometry, not generative
+        TrueStroke Studio 1.2 by DS Studio. Your drawings are processed on this device and never uploaded. It uses image processing and geometry, not generative
         AI.{' '}
         <a href="./third-party-licenses.txt" target="_blank" rel="noreferrer">
           Open-source licences

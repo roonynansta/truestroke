@@ -12,6 +12,7 @@ import {
   Ellipsis,
   Eraser,
   FileDown,
+  FileJson,
   Hand,
   Keyboard,
   Lasso,
@@ -118,7 +119,7 @@ function TopBar() {
     history = useEditor((s) => s.history!),
     view = useEditor((s) => s.view),
     stage = useEditor((s) => s.stage);
-  const dialog = (d: 'export' | 'settings' | 'shortcuts') => useApp.getState().set({ dialog: d });
+  const dialog = (d: 'export' | 'settings' | 'shortcuts' | 'save-template') => useApp.getState().set({ dialog: d });
   const [name, setName] = useState<string | null>(null);
   const past = history.past[history.past.length - 1]?.label,
     next = history.future[0]?.label;
@@ -189,6 +190,9 @@ function TopBar() {
           </MenuItem>
           <MenuItem icon={<LayoutTemplate size={15} />} onClick={carryDrawing}>
             Put it in a template…
+          </MenuItem>
+          <MenuItem icon={<FileJson size={15} />} onClick={() => dialog('save-template')}>
+            Save page as template
           </MenuItem>
           {doc.scan && (
             <MenuItem icon={<Wand2 size={15} />} onClick={() => setEasy(true)}>

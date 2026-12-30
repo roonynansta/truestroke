@@ -4,7 +4,7 @@ import { useApp } from './state/app';
 import { openAny, startAutosave } from './state/projects';
 import { Home, IMAGE_TYPES } from './home/Home';
 import { Editor } from './editor/Editor';
-import { PlaceDialog, TemplateDialog } from './editor/templates';
+import { PlaceDialog, SaveTemplateDialog, TemplateDialog } from './editor/templates';
 import { ExportDialog, NewDialog, QuestionDialog, SettingsDialog, ShortcutsDialog } from './editor/dialogs';
 import { IconButton, Tooltips } from './ui/kit';
 
@@ -85,6 +85,7 @@ export function App() {
       />
       {dialog === 'new' && <NewDialog />}
       {dialog === 'templates' && <TemplateDialog />}
+      {dialog === 'save-template' && screen === 'editor' && <SaveTemplateDialog />}
       {dialog === 'place' && screen === 'editor' && <PlaceDialog />}
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'shortcuts' && <ShortcutsDialog />}

@@ -24,8 +24,19 @@ export type Stored = Blob | { type: string; bytes: ArrayBuffer };
 export const pack = async (b: Blob): Promise<Stored> => ({ type: b.type, bytes: await b.arrayBuffer() });
 export const unpack = (s: Stored): Blob => (s instanceof Blob ? s : new Blob([s.bytes], { type: s.type }));
 
-export const db = new Dexie('truestroke') as Dexie & { projects: EntityTable<ProjectRow, 'id'>; assets: EntityTable<AssetRow, 'key'> };
+export interface TemplateRow {
+  id: string;
+  /** The file as it was given. */
+  source: string;
+  addedAt: number;
+}
+export const db = new Dexie('truestroke') as Dexie & {
+  projects: EntityTable<ProjectRow, 'id'>;
+  assets: EntityTable<AssetRow, 'key'>;
+  templates: EntityTable<TemplateRow, 'id'>;
+};
 db.version(1).stores({ projects: 'id, modifiedAt', assets: 'key, project' });
+db.version(2).stores({ templates: 'id, addedAt' });
 
 /** Turns a storage failure into something the artist can act on. */
 export function storageMessage(e: unknown): string {

@@ -1,0 +1,17 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "logo-stack",
+  "name": "Block letters",
+  "about": "Two leaning lines that stand up from the page",
+  "author": "DS Studio",
+  "kind": "logo",
+  "colours": "coal",
+  "parts": [
+    { "text": "STREET", "font": "anton", "x": 16, "y": 8, "width": 62, "height": 36, "slant": 10, "look": "metal", "color": "#f6f8fb", "color2": "#8a97a6", "outline": { "color": "ink", "width": 1.8 }, "block": { "color": "low", "x": 3.6, "y": 5, "edge": { "color": "ink", "width": 1.2 } } },
+    { "text": "KINGS", "font": "anton", "x": 20, "y": 51, "width": 62, "height": 39, "slant": 10, "look": "glossy", "color": "pop", "color2": "low", "outline": { "color": "ink", "width": 1.8 }, "block": { "color": "#5c1512", "x": 3.6, "y": 5, "edge": { "color": "ink", "width": 1.2 } } }
+  ],
+  "spots": [
+    { "x": 76, "y": 6, "width": 20, "height": 40 }
+  ]
+}

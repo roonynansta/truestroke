@@ -1,0 +1,15 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "logo-pixel",
+  "name": "Pixel name",
+  "about": "Square letters, as in an old arcade game",
+  "author": "DS Studio",
+  "kind": "logo",
+  "colours": "candy",
+  "parts": [
+    { "text": "BLOCK", "font": "pixelify-sans", "x": 14, "y": 10, "width": 72, "height": 36, "color": "pop", "outline": { "color": "ink", "width": 2 }, "block": { "color": "deep", "x": 0, "y": 5.5 } },
+    { "text": "RUNNER", "font": "pixelify-sans", "x": 14, "y": 55, "width": 72, "height": 33, "color": "back", "outline": { "color": "ink", "width": 2 }, "block": { "color": "deep", "x": 0, "y": 5.5 } }
+  ],
+  "spots": []
+}

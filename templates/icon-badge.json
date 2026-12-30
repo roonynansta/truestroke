@@ -1,0 +1,23 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "icon-badge",
+  "name": "Round badge",
+  "about": "A ring with the name along the top",
+  "author": "DS Studio",
+  "kind": "icon",
+  "colours": "night",
+  "parts": [
+    { "shape": "page", "look": "gradient", "color": "back", "color2": "deep" },
+    { "shape": "circle", "x": 50, "y": 52, "size": 88, "look": "metal", "color": "#ffe07a", "color2": "#c8740e", "outline": { "color": "ink", "width": 1.6 } },
+    { "shape": "circle", "x": 50, "y": 52, "size": 78, "color": "deep", "outline": { "color": "ink", "width": 0.8 } },
+    { "shape": "circle", "x": 50, "y": 52, "size": 58, "look": "sunk", "color": "back", "color2": "deep", "outline": { "color": "pop", "width": 0.9 } },
+    { "text": "GAME NAME", "font": "bungee", "x": 50, "y": 52, "ring": 31.3, "size": 6.6, "spacing": 4, "color": "word" },
+    { "shape": "star", "x": 75.15, "y": 75.62, "size": 7.2, "color": "pop" },
+    { "shape": "star", "x": 50, "y": 86.5, "size": 7.2, "color": "pop" },
+    { "shape": "star", "x": 24.85, "y": 75.62, "size": 7.2, "color": "pop" }
+  ],
+  "spots": [
+    { "x": 28, "y": 30, "width": 44, "height": 44 }
+  ]
+}

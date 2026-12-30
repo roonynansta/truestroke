@@ -1,20 +1,9 @@
 import type { FontData, TextStyle, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { addLayer, capHeight, findLayer, fromHex, setText, textAt, textObject, updateLayer, vectorLayer } from '@truestroke/core';
+import { addLayer, capHeight, findLayer, FONTS, fromHex, setText, textAt, textObject, updateLayer, vectorLayer } from '@truestroke/core';
 import { useApp } from './app';
 import { change, currentDoc, editSelected, select, useEditor } from './editor';
 
-/** Lettering that comes with the app, in the order it is offered. */
-export const FONTS = [
-  { id: 'anton', name: 'Tall' },
-  { id: 'luckiest-guy', name: 'Cartoon' },
-  { id: 'bangers', name: 'Comic' },
-  { id: 'fredoka', name: 'Round' },
-  { id: 'bungee', name: 'Block' },
-  { id: 'black-ops-one', name: 'Stencil' },
-  { id: 'saira-stencil-one', name: 'Sport' },
-  { id: 'permanent-marker', name: 'Marker' },
-  { id: 'pixelify-sans', name: 'Pixel' },
-] as const;
+export { FONTS };
 
 const ready = new Map<string, FontData>(),
   loading = new Map<string, Promise<FontData>>();

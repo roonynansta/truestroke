@@ -92,9 +92,10 @@ export function ToneCards({ now, look }: { now: Tones; look: Material }) {
             role="radio"
             aria-label={t.name}
             aria-checked={t.tones[0] === now[0] && t.tones[1] === now[1]}
-            style={{ background: fade(t.tones) }}
             onClick={() => paintPicked({ tones: t.tones })}
-          />
+          >
+            <i style={{ background: fade(t.tones) }} aria-hidden />
+          </button>
         ))}
       </div>
       <div className="chips" role="radiogroup" aria-label="Look">

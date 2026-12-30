@@ -1,0 +1,18 @@
+{
+  "format": "truestroke-template",
+  "version": 1,
+  "id": "icon-burst",
+  "name": "Burst",
+  "about": "Your character in front of rays, one word below",
+  "author": "DS Studio",
+  "kind": "icon",
+  "colours": "sky",
+  "parts": [
+    { "shape": "page", "look": "glow", "color": "back", "color2": "deep" },
+    { "shape": "rays", "x": 50, "y": 45, "count": 12, "turn": 7.5, "color": "#ffffff", "opacity": 0.24 },
+    { "text": "RUN!", "font": "luckiest-guy", "x": 9, "y": 65, "width": 82, "height": 25, "look": "glossy", "color": "pop", "color2": "#ff9a1f", "outline": { "color": "ink", "width": 1.8 }, "block": { "color": "deep", "x": 0.72, "y": 2.4, "edge": { "color": "ink", "width": 1.2 } } }
+  ],
+  "spots": [
+    { "x": 14, "y": 6, "width": 72, "height": 66 }
+  ]
+}

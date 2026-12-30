@@ -26,6 +26,10 @@ npx playwright install && npm run test:e2e
 
 `npm run format` formats the code.
 
+## Adding a template
+
+The easiest way to help. A template is one small file in [`templates/`](templates/README.md), and you can make it in the app without writing code. The guide there explains the format, how to try your file and what is checked.
+
 ## Where things go
 
 - Image and stroke maths: `packages/core`. No DOM and no dependencies there.

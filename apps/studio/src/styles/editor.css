@@ -1276,6 +1276,43 @@ button.save-state:hover {
   font-size: var(--t-xs);
   line-height: 1.35;
 }
+.templates .own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.template-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.template-problems {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--proof);
+  border-radius: var(--radius);
+}
+.template-problems ul {
+  display: grid;
+  gap: 5px;
+  padding-left: 16px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+.template-form {
+  display: grid;
+  gap: 12px;
+}
+.template-form label {
+  display: grid;
+  gap: 5px;
+}
 .small-views {
   display: grid;
   gap: 12px;
@@ -1394,12 +1431,13 @@ button.save-state:hover {
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 7px;
 }
-.tones button {
+.tones i {
+  display: block;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
-.tones button[aria-checked='true'] {
+.tones button[aria-checked='true'] i {
   outline: 3px solid var(--text);
   outline-offset: 1px;
 }
@@ -1565,8 +1603,16 @@ button.save-state:hover {
 .easy .sign b {
   height: 26%;
 }
+/* The dots sit in cells that touch, so a finger never lands between two. */
 .easy .tones {
-  gap: 8px;
+  gap: 0;
+  margin-inline: -4px;
+}
+.easy .tones button {
+  display: grid;
+  align-content: center;
+  min-height: 38px;
+  padding: 0 4px;
 }
 .easy-steps {
   grid-area: steps;
@@ -1615,8 +1661,14 @@ button.save-state:hover {
   }
   .easy-steps button {
     height: 45px;
-    grid-auto-flow: column;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 7px;
+  }
+  .easy-sheet .segments label {
+    padding: 0 3px;
+    font-size: var(--t-sm);
   }
   .easy .signs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
