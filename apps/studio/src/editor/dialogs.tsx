@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Layer, Rect } from '@truestroke/core';
-import { exportPdf, exportSvg, objectBounds, unionBounds } from '@truestroke/core';
+import { exportPdf, exportSvg, fullBounds, unionBounds } from '@truestroke/core';
 import { FILE_EXTENSION } from '@truestroke/project-format';
 import { useApp } from '../state/app';
+import { assetBlob, loadBitmap } from '../state/assets';
 import { selectedObjects, useDoc, useEditor } from '../state/editor';
 import { newProject, packCurrent, toBlob } from '../state/projects';
 import { renderDocument } from '../canvas/compose';
@@ -112,6 +113,21 @@ const FORMATS: { value: Format; label: string; about: string }[] = [
 ];
 const MAX_SIDE = 12000;
 
+/** Placed pictures that these layers show. */
+const placedIn = (layers: Layer[]): string[] => [
+  ...new Set(
+    layers
+      .flatMap((l) => (l.type === 'vector' ? l.objects : []))
+      .flatMap((o) => (o.visible && o.picture && assetBlob(o.picture.asset) ? [o.picture.asset] : [])),
+  ),
+];
+async function dataUrl(b: Blob): Promise<string> {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${b.type || 'image/png'};base64,${btoa(s)}`;
+}
+
 /** A coloured area's picture on a canvas, ready to be written into a file. */
 function flat(p: Painted): HTMLCanvasElement {
   const image = p.image as ImageBitmap,
@@ -141,7 +157,7 @@ export function ExportDialog() {
   const region = useMemo(() => {
     const all = { x: 0, y: 0, width: doc.width, height: doc.height };
     if (what !== 'selection') return all;
-    const b = unionBounds(selectedObjects().map(objectBounds)) ?? all,
+    const b = unionBounds(selectedObjects().map(fullBounds)) ?? all,
       x = Math.floor(b.x - 4),
       y = Math.floor(b.y - 4);
     return { x, y, width: Math.ceil(b.x + b.width + 4) - x, height: Math.ceil(b.y + b.height + 4) - y };
@@ -176,7 +192,11 @@ export function ExportDialog() {
         const images = new Map<string, string>();
         if (pictures)
           for (const l of rasters) images.set(l.id, (await renderDocument(doc, { layers: [{ ...l, opacity: 1 }], background: null })).toDataURL('image/png'));
-        blob = new Blob([exportSvg(doc, layers, { background, variableWidth: widths, layered, region, scale, images, fills })], { type: 'image/svg+xml' });
+        const placed = new Map<string, string>();
+        for (const id of placedIn(layers)) placed.set(id, await dataUrl(assetBlob(id)!));
+        blob = new Blob([exportSvg(doc, layers, { background, variableWidth: widths, layered, region, scale, images, fills, pictures: placed })], {
+          type: 'image/svg+xml',
+        });
       } else if (format === 'pdf') {
         const images = new Map<string, { jpeg: Uint8Array; width: number; height: number }>();
         if (pictures)
@@ -189,7 +209,19 @@ export function ExportDialog() {
           const c = flat(p);
           fills.set(id, { jpeg: new Uint8Array(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer()), width: c.width, height: c.height, box: p.box });
         }
-        blob = new Blob([exportPdf(layers, region, background, (region.width / 200) * 72 * scale, doc, images, fills) as Uint8Array<ArrayBuffer>], {
+        const placed = new Map<string, { jpeg: Uint8Array; width: number; height: number }>();
+        for (const id of placedIn(layers)) {
+          const b = await loadBitmap(id),
+            c = document.createElement('canvas'),
+            g = c.getContext('2d')!;
+          c.width = b.width;
+          c.height = b.height;
+          g.fillStyle = '#ffffff';
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(b, 0, 0);
+          placed.set(id, { jpeg: new Uint8Array(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer()), width: c.width, height: c.height });
+        }
+        blob = new Blob([exportPdf(layers, region, background, (region.width / 200) * 72 * scale, doc, images, fills, placed) as Uint8Array<ArrayBuffer>], {
           type: 'application/pdf',
         });
       } else {

@@ -1136,3 +1136,172 @@ button.save-state:hover {
   font-size: var(--t-sm);
   line-height: 1.5;
 }
+
+/* Text, templates and the small views */
+.words {
+  height: auto;
+  min-height: 58px;
+  padding: 8px 10px;
+  line-height: 1.35;
+  resize: vertical;
+}
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.fonts label {
+  position: relative;
+  cursor: pointer;
+}
+.fonts input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fonts canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--text);
+  background: var(--control-bg, var(--hover));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.fonts label:hover canvas {
+  border-color: var(--text);
+}
+.fonts :checked + canvas {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 0;
+}
+.fonts :focus-visible + canvas {
+  outline: 2.5px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sets label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--control);
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.sets label:hover {
+  background: var(--hover);
+}
+.sets label:has(:checked) {
+  border-color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
+}
+.sets label:has(:focus-visible) {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+.sets input {
+  position: absolute;
+  opacity: 0;
+}
+.sets i {
+  width: 26px;
+  height: 14px;
+  border-radius: 3px;
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 14px;
+}
+.templates.icon,
+.templates.place {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.templates button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  align-content: start;
+}
+.templates canvas,
+.templates img,
+.templates button > .note {
+  width: 100%;
+  margin-bottom: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.templates.logo canvas {
+  background: #8f949c;
+}
+.templates.place img,
+.templates.place button > .note {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+}
+.templates button:hover canvas,
+.templates button:hover img {
+  border-color: var(--accent-ink);
+}
+.templates b {
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.templates small {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 1.35;
+}
+.small-views {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.small-views canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.small-views figcaption {
+  margin-top: 4px;
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+.page-notes {
+  display: grid;
+  gap: 6px;
+}
+.page-notes button {
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  border-left: 3px solid #d9902f;
+  background: var(--hover);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.page-notes button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 720px) {
+  .templates,
+  .templates.icon,
+  .templates.place {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 10px;
+  }
+}

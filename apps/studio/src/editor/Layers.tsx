@@ -1,12 +1,13 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Image, Lock, LockOpen, Paintbrush, Pencil, Plus, Spline, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Image, Lock, LockOpen, MousePointer2, Paintbrush, Pencil, Plus, Spline, Trash2 } from 'lucide-react';
 import type { Layer } from '@truestroke/core';
 import { addLayer, canRemoveLayer, duplicateLayer, findLayer, moveLayer, rasterLayer, removeLayer, updateLayer, vectorLayer } from '@truestroke/core';
 import { useApp } from '../state/app';
 import { onAssetReady } from '../state/assets';
-import { change, endMerge, useDoc } from '../state/editor';
+import { change, endMerge, select, setTool, useDoc } from '../state/editor';
 import { drawLayer } from '../canvas/compose';
-import { IconButton, Menu, MenuItem, Slider } from '../ui/kit';
+import { IconButton, Menu, MenuItem, Slider, Switch } from '../ui/kit';
+import { ColorRow } from './parts';
 
 const Thumb = memo(function Thumb({ layer, width, height, ground }: { layer: Layer; width: number; height: number; ground: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -94,6 +95,17 @@ export function Layers() {
             onClick={() => active && change('Move layer down', (d) => moveLayer(d, active.id, index(active.id) - 1))}
           >
             Move down
+          </MenuItem>
+          <MenuItem
+            icon={<MousePointer2 size={15} />}
+            disabled={active?.type !== 'vector' || !active.objects.length || active.locked}
+            onClick={() => {
+              if (active?.type !== 'vector') return;
+              setTool('select');
+              select(active.objects.filter((o) => o.visible && !o.locked).map((o) => o.id));
+            }}
+          >
+            Select all on it
           </MenuItem>
           <hr />
           <MenuItem
@@ -184,6 +196,39 @@ export function Layers() {
             onChange={(v) => set(active, { opacity: v / 100 }, 'Layer opacity', `layer-opacity:${active.id}`)}
             onEnd={endMerge}
           />
+          {active.type === 'vector' && active.role !== 'colour' && active.role !== 'extracted' && (
+            <>
+              <Switch
+                label="Sticker edge"
+                hint="One even edge around everything on this layer"
+                checked={!!active.edge}
+                onChange={(on) =>
+                  set(
+                    active,
+                    { edge: on ? { color: '#ffffff', width: Math.round(Math.max(doc.width, doc.height) * 0.007) } : undefined } as never,
+                    on ? 'Edge on' : 'Edge off',
+                  )
+                }
+              />
+              {active.edge && (
+                <>
+                  <ColorRow
+                    value={active.edge.color}
+                    onChange={(color) => set(active, { edge: { ...active.edge!, color } }, 'Edge colour', `edge-colour:${active.id}`)}
+                    name="Edge colour"
+                  />
+                  <Slider
+                    label="Edge, px"
+                    value={active.edge.width}
+                    min={1}
+                    max={Math.round(Math.max(doc.width, doc.height) * 0.04)}
+                    onChange={(width) => set(active, { edge: { ...active.edge!, width } }, 'Edge width', `edge-width:${active.id}`)}
+                    onEnd={endMerge}
+                  />
+                </>
+              )}
+            </>
+          )}
         </div>
       )}
     </section>

@@ -499,10 +499,10 @@ export const patternUnit = (width: number, height: number): number => Math.max(w
 
 /** True when an area is nothing but one even colour, so that it can stay a plain shape in every format. */
 export const isPlain = (style: FillStyle | undefined, light: LightState | null | undefined): boolean =>
-  !style || (style.material === 'flat' && (!light?.on || light.strength <= 0));
+  !style || (style.material === 'flat' && (!light?.on || light.strength <= 0 || (style.raise <= 0 && style.shine <= 0)));
 
 /** True when an area has to be drawn as pixels: a pattern, or a plain colour that the lamp shades. */
-export const isPainted = (o: VectorObject, light: LightState | null | undefined): boolean => o.origin === 'fill' && !!o.fill && !isPlain(o.fill, light);
+export const isPainted = (o: VectorObject, light: LightState | null | undefined): boolean => o.kind === 'shape' && !!o.fill && !isPlain(o.fill, light);
 
 /** A finished area as pixels, ready to be cut out along its curve. */
 export function paintFill(o: VectorObject, light: LightState | null, page: { width: number; height: number }, k: number): { raster: Raster; box: Rect } | null {

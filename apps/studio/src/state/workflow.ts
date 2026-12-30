@@ -432,6 +432,7 @@ export function refineSelection(p: RefineParams): void {
   let done = 0;
   change('Refine selection', (doc) =>
     updateObjects(doc, get().selection, (o) => {
+      if (o.text || o.picture) return o;
       const source = o.raw?.length ? o : { ...o, raw: o.paths.map(rawOf) };
       const r = refineObject(source, p, unit);
       done++;

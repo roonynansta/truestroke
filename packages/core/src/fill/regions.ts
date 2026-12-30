@@ -290,11 +290,23 @@ export function regionPaths(r: Regions, id: number, k: number): Path[] {
         if (y > y1) y1 = y;
       }
   if (x1 < 0) return [];
+  const at = (x: number, y: number) => (label[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))] === id ? 1 : 0);
+  return smoothPaths(at, w, h, { x0, y0, x1, y1 }, k);
+}
+
+/** The covered part of a see-through picture as closed curves. `cover` holds its alpha. */
+export function maskPaths(cover: Uint8Array, w: number, h: number, k: number): Path[] {
+  // Half-clear edge pixels belong to the picture; its own softness then draws the edge.
+  const at = (x: number, y: number) => (cover[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))]! > 60 ? 1 : 0);
+  return smoothPaths(at, w, h, { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }, k);
+}
+
+function smoothPaths(at: (x: number, y: number) => 0 | 1, w: number, h: number, box: { x0: number; y0: number; x1: number; y1: number }, k: number): Path[] {
+  const { x0, y0, x1, y1 } = box;
   // A little blur turns pixel stairs into a smooth edge. Off the page counts as the same area, so page edges stay straight.
   const W = x1 - x0 + 5,
     H = y1 - y0 + 5,
     field = new Uint8Array(W * H);
-  const at = (x: number, y: number) => (label[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))] === id ? 1 : 0);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const px = x + x0 - 2,

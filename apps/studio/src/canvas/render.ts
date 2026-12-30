@@ -1,5 +1,5 @@
 import type { Layer, Rect, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
-import { displacementOf, flatOf, layerByRole, objectBounds, paperOf, unionBounds } from '@truestroke/core';
+import { displacementOf, flatOf, layerByRole, objectBounds, paperOf, timeStamp, unionBounds } from '@truestroke/core';
 import { assetBitmap } from '../state/assets';
 import type { SourceName } from '../state/editor';
 import { selectedObjects, useEditor } from '../state/editor';
@@ -228,7 +228,15 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   const list: Layer[] = focus
     ? d.layers.filter((l) => l.role === focus).map((l) => ({ ...l, visible: true, opacity: 1 }))
     : d.layers.filter((l) => l.type === 'vector' && l.visible);
+  // A page made to a size shows what will be in the picture and nothing beyond its edge.
+  ctx.save();
+  if (d.guide) {
+    ctx.beginPath();
+    ctx.rect(0, 0, d.width, d.height);
+    ctx.clip();
+  }
   for (const l of list) drawLayer(ctx, l, d, s.live, clip);
+  ctx.restore();
   if (overlay.draft) drawObject(ctx, overlay.draft, 1, overlay.draft.erase ? eraserLook(d) : undefined);
 
   if (s.view.grid && v.zoom > 0.05) drawGrid(ctx, d, v, dpr);
@@ -237,7 +245,68 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   ctx.strokeStyle = c.line;
   ctx.lineWidth = 1;
   ctx.strokeRect(Math.round(v.x) - 0.5, Math.round(v.y) - 0.5, Math.round(d.width * v.zoom) + 1, Math.round(d.height * v.zoom) + 1);
+  if (d.guide && s.view.guides && s.stage === 'draw') drawGuides(ctx, d, v, c);
   drawSelection(ctx, v, dpr, c, overlay);
+}
+
+/** Marks for a page made from a template: where a drawing goes, and what will be covered or cut off. */
+function drawGuides(ctx: Ctx, d: TrueStrokeDocument, v: Viewport, c: Colors): void {
+  const g = d.guide!,
+    at = (r: Rect) => [r.x * v.zoom + v.x, r.y * v.zoom + v.y, r.width * v.zoom, r.height * v.zoom] as const,
+    // Dark under light, so that the marks show on every colour.
+    twice = (draw: () => void) => {
+      ctx.strokeStyle = 'rgba(10,12,16,0.65)';
+      ctx.lineWidth = 3.5;
+      draw();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      draw();
+    };
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [i, r] of (g.spots ?? []).entries()) {
+    const [x, y, w, h] = at(r);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x, y, w, h);
+    ctx.setLineDash([7, 6]);
+    twice(() => ctx.strokeRect(x, y, w, h));
+    ctx.setLineDash([]);
+    const long = g.spots!.length > 1 ? `Tap for drawing ${i + 1}` : 'Tap to put your drawing here',
+      size = Math.min(15, Math.max(10, w / 11));
+    ctx.font = `600 ${size}px "Instrument Sans Variable", system-ui, sans-serif`;
+    const text = ctx.measureText(long).width < w - 26 ? long : 'Tap',
+      wide = ctx.measureText(text).width + 20;
+    ctx.fillStyle = 'rgba(18,20,24,0.86)';
+    ctx.beginPath();
+    ctx.roundRect(x + w / 2 - wide / 2, y + h / 2 - size, wide, size * 2, size);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+  }
+  if (g.kind === 'thumbnail') {
+    const [x, y, w, h] = at(timeStamp(d)),
+      pad = Math.min(w, h) * 0.18;
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.beginPath();
+    ctx.roundRect(x + pad, y + pad, w - pad * 2, h - pad * 2, h * 0.08);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `600 ${h * 0.4}px "Instrument Sans Variable", system-ui, sans-serif`;
+    ctx.fillText('12:34', x + w / 2, y + h / 2 + 1);
+  }
+  if (g.kind === 'icon') {
+    const [x, y, w, h] = at({ x: 0, y: 0, width: d.width, height: d.height });
+    twice(() => {
+      ctx.beginPath();
+      ctx.roundRect(x + 1, y + 1, w - 2, h - 2, w * 0.14);
+      ctx.stroke();
+    });
+  }
+  ctx.restore();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = c.line;
 }
 
 /** The eraser shows what it will leave behind: blank paper on the scan, the canvas elsewhere. */

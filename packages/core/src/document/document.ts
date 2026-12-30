@@ -1,10 +1,12 @@
 import { createId } from '../math';
+import type { Rect } from '../types';
 import type { ExtractParams, ExtractStats } from '../extract/extract';
 import type { ScanGeometry, ToneParams } from '../image/prepare';
 import type { GapCandidate } from '../stroke/gaps';
 import type { RefineMetrics, RefineParams } from '../stroke/refine';
 import type { VectorObject } from '../vector/object';
 import type { LightState } from '../fill/style';
+import type { LayerEdge } from '../vector/trim';
 
 export type LayerRole = 'original' | 'prepared' | 'extracted' | 'refined' | 'edits' | 'colour';
 
@@ -22,6 +24,8 @@ interface LayerBase {
 export interface VectorLayer extends LayerBase {
   type: 'vector';
   objects: VectorObject[];
+  /** One edge around everything on the layer together, like a sticker's. */
+  edge?: LayerEdge;
 }
 
 export interface RasterLayer extends LayerBase {
@@ -58,6 +62,13 @@ export interface ScanState {
   refineKey: string | null;
 }
 
+export interface PageGuide {
+  /** `thumbnail` marks the corner that a video's running time covers; `icon` the corners that get rounded off. */
+  kind: 'thumbnail' | 'icon' | 'picture' | 'logo';
+  /** Where the artist's own drawings go. Each is gone once something is placed there. */
+  spots?: Rect[];
+}
+
 export interface TrueStrokeDocument {
   id: string;
   name: string;
@@ -71,6 +82,8 @@ export interface TrueStrokeDocument {
   scan: ScanState | null;
   /** The lamp that shades coloured areas. Missing until something is coloured. */
   light?: LightState;
+  /** What the page is for: shows what to keep clear, on screen only. */
+  guide?: PageGuide;
 }
 
 export function vectorLayer(name: string, init: Partial<VectorLayer> = {}): VectorLayer {
@@ -155,7 +168,7 @@ export function paperOf(s: Pick<ScanState, 'tone' | 'ground'>): string {
 }
 
 export function assetsOf(d: TrueStrokeDocument): string[] {
-  const ids = d.layers.flatMap((l) => (l.type === 'raster' && l.asset ? [l.asset] : []));
+  const ids = d.layers.flatMap((l) => (l.type === 'raster' ? (l.asset ? [l.asset] : []) : l.objects.flatMap((o) => (o.picture ? [o.picture.asset] : []))));
   if (d.scan) for (const a of [d.scan.originalAsset, d.scan.straightAsset, d.scan.preparedAsset]) if (a) ids.push(a);
   return [...new Set(ids)];
 }

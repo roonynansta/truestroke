@@ -5,6 +5,7 @@ import { segmentCount } from '../stroke/bezier';
 import type { VectorObject } from '../vector/object';
 import { averageWidth, hasVariableWidth } from '../vector/object';
 import { strokeOutline } from '../vector/outline';
+import { bandsOf, edgeOf } from '../vector/trim';
 
 export interface SvgOptions {
   /** Null leaves the background transparent. */
@@ -20,6 +21,8 @@ export interface SvgOptions {
   title?: string;
   /** Painted areas by object id: a picture, cut out along the area's own curve. */
   fills?: Map<string, { url: string; box: Rect }>;
+  /** Data URLs of placed pictures by asset id. */
+  pictures?: Map<string, string>;
 }
 
 const n = (v: number): string => String(Math.round(v * 100) / 100);
@@ -42,9 +45,50 @@ export function pathData(p: Path): string {
   return p.closed ? `${d}Z` : d;
 }
 
-export function objectToSvg(o: VectorObject, variableWidth: SvgOptions['variableWidth'], fills?: SvgOptions['fills']): string {
+const loopData = (loops: number[][]): string =>
+  loops
+    .map((l) => {
+      let s = `M${n(l[0]!)} ${n(l[1]!)}`;
+      for (let i = 2; i < l.length; i += 2) s += `L${n(l[i]!)} ${n(l[i + 1]!)}`;
+      return `${s}Z`;
+    })
+    .join('');
+const grown = (d: string, rule: string, color: string, grow: number): string =>
+  `<path d="${d}" fill="${esc(color)}" fill-rule="${rule}"${grow > 0 ? ` stroke="${esc(color)}" stroke-width="${n(grow * 2)}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`;
+/** What lies under an object: its outline and block, or, in one colour, the part of a layer's edge that it makes. */
+function bandsToSvg(o: VectorObject, edge?: { color: string; width: number }): string {
+  const own = () => o.paths.map(pathData).join(''),
+    list = bandsOf(o).map((b) =>
+      grown(b.loops ? loopData(b.loops) : own(), b.loops ? 'nonzero' : 'evenodd', edge?.color ?? b.color, b.grow + (edge?.width ?? 0)),
+    );
+  if (!edge) return list.join('');
+  if (o.kind === 'shape') list.push(grown(own(), 'evenodd', edge.color, edge.width));
+  else if (o.paths.some(hasVariableWidth)) list.push(grown(loopData(o.paths.flatMap(strokeOutline)), 'nonzero', edge.color, edge.width));
+  else
+    list.push(
+      `<path d="${own()}" fill="none" stroke="${esc(edge.color)}" stroke-width="${n(averageWidth(o) + edge.width * 2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    );
+  return list.join('');
+}
+
+export function objectToSvg(o: VectorObject, variableWidth: SvgOptions['variableWidth'], fills?: SvgOptions['fills'], pictures?: Map<string, string>): string {
+  const body = inkToSvg(o, variableWidth, fills, pictures),
+    under = o.trim ? bandsToSvg(o) : '';
+  if (!under) return body;
+  return o.opacity < 1 ? `<g opacity="${n(o.opacity)}">${under}${inkToSvg({ ...o, opacity: 1 }, variableWidth, fills, pictures)}</g>` : under + body;
+}
+
+function inkToSvg(o: VectorObject, variableWidth: SvgOptions['variableWidth'], fills?: SvgOptions['fills'], pictures?: Map<string, string>): string {
   const alpha = o.opacity < 1 ? ` opacity="${n(o.opacity)}"` : '';
   const color = esc(o.color);
+  if (o.picture) {
+    const url = pictures?.get(o.picture.asset),
+      id = `cut-${esc(o.id)}`,
+      m = o.picture.place.map((v) => Math.round(v * 1e5) / 1e5).join(' ');
+    return url
+      ? `<clipPath id="${id}"><path d="${o.paths.map(pathData).join('')}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${id})"${alpha}><image href="${esc(url)}" width="${o.picture.width}" height="${o.picture.height}" preserveAspectRatio="none" transform="matrix(${m})"/></g>`
+      : '';
+  }
   const paint = fills?.get(o.id);
   if (paint) {
     const id = `area-${esc(o.id)}`,
@@ -76,12 +120,11 @@ export function exportSvg(doc: TrueStrokeDocument, layers: Layer[], opt: SvgOpti
   layers.forEach((l, i) => {
     const alpha = l.opacity < 1 ? ` opacity="${n(l.opacity)}"` : '';
     let body = '';
-    if (l.type === 'vector')
-      body = l.objects
-        .filter((o) => o.visible)
-        .map((o) => objectToSvg(o, opt.variableWidth, opt.fills))
-        .join('\n');
-    else {
+    if (l.type === 'vector') {
+      const seen = l.objects.filter((o) => o.visible),
+        edge = edgeOf(l);
+      body = [...(edge ? seen.map((o) => bandsToSvg(o, edge)) : []), ...seen.map((o) => objectToSvg(o, opt.variableWidth, opt.fills, opt.pictures))].join('\n');
+    } else {
       const url = opt.images?.get(l.id);
       if (url) body = `<image href="${esc(url)}" x="0" y="0" width="${doc.width}" height="${doc.height}"/>`;
     }

@@ -1,6 +1,6 @@
 /** Takes the screenshots that people review by eye. No assertions about looks are made here. */
 import type { Page } from '@playwright/test';
-import { button, drag, draw, expect, importPhoto, LOGO, pick, refine, SAMPLE, tap, test, toColour, trace } from './kit';
+import { button, drag, draw, expect, importPhoto, LOGO, pick, refine, SAMPLE, tap, test, toColour, trace, template } from './kit';
 
 const OUT = 'test-results/look';
 async function tour(page: Page, tag: string, all: boolean) {
@@ -186,5 +186,46 @@ for (const [n, viewport] of [
       await tap(page, 240, 650);
       await page.getByText('Comic', { exact: true }).click();
       await shot('3-change');
+    });
+  });
+
+for (const [n, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+  ['phone-wide', { width: 844, height: 390 }],
+] as const)
+  test.describe(`templates on ${n}`, () => {
+    test.use({ viewport, hasTouch: n !== 'desktop', isMobile: n !== 'desktop', deviceScaleFactor: n === 'desktop' ? 1 : 2 });
+    test('look', async ({ page }) => {
+      const shot = async (s: string) => {
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: `${OUT}/${n}-template-${s}.png` });
+      };
+      // A coloured drawing to carry along.
+      await toColour(page);
+      for (const [m, x, y] of [
+        ['Shiny metal', 150, 300],
+        ['Night sky', 230, 300],
+        ['Lava', 470, 400],
+        ['Cloth', 240, 650],
+      ] as const) {
+        await pick(page, m);
+        await tap(page, x, y);
+      }
+      await button(page, 'Fill every empty area').click();
+      await button(page, 'More').click();
+      await page.getByRole('menuitem', { name: /Put it in a template/ }).click();
+      await shot('1-choose');
+      await button(page, /^Big number/).click();
+      await expect(page.getByText('selected', { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+      await shot('2-placed');
+      await page.keyboard.press('Escape');
+      await shot('3-page');
+      await tap(page, 300, 330);
+      await shot('4-words');
+      await template(page, 'Club badge', 'Logo');
+      await shot('5-logo');
+      await template(page, 'Burst', 'Game icon');
+      await shot('6-icon');
     });
   });

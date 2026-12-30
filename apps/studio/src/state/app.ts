@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type ThemeChoice = 'dark' | 'light' | 'system';
-export type DialogName = 'new' | 'export' | 'settings' | 'shortcuts' | 'projects' | null;
+export type DialogName = 'new' | 'export' | 'settings' | 'shortcuts' | 'templates' | 'place' | null;
 
 export interface Settings {
   theme: ThemeChoice;

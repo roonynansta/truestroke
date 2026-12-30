@@ -1,5 +1,5 @@
 import type { Layer, Path, RasterLayer, Raster, Rect, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { averageWidth, fromHex, hasVariableWidth, isPainted, paperOf, objectBounds as boundsOf, segmentCount, strokeOutline } from '@truestroke/core';
+import { averageWidth, bandsOf, edgeOf, fromHex, fullBounds, hasVariableWidth, isPainted, paperOf, segmentCount, strokeOutline } from '@truestroke/core';
 import { assetBitmap, loadBitmap } from '../state/assets';
 import type { Look, Painted } from './paints';
 import { paintAll, painted } from './paints';
@@ -46,9 +46,68 @@ export function shapeOf(o: VectorObject): Shape {
   return s;
 }
 
+const loopsOf = (loops: number[][]): Path2D => {
+  const path = new Path2D();
+  for (const loop of loops) {
+    path.moveTo(loop[0]!, loop[1]!);
+    for (let i = 2; i < loop.length; i += 2) path.lineTo(loop[i]!, loop[i + 1]!);
+    path.closePath();
+  }
+  return path;
+};
+const under = new WeakMap<number[][], Path2D>();
+
+/** A shape in one colour, grown on every side. */
+function grown(ctx: Ctx, path: Path2D, rule: CanvasFillRule, color: string, grow: number): void {
+  ctx.fillStyle = color;
+  ctx.fill(path, rule);
+  if (grow <= 0) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = grow * 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(path);
+}
+
+/** The even edge around everything on a layer, laid under all of it. */
+function drawEdge(ctx: Ctx, objects: VectorObject[], color: string, width: number): void {
+  for (const o of objects) {
+    const s = shapeOf(o);
+    if (s.fill) grown(ctx, s.path, s.fill, color, width);
+    else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = s.width + width * 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke(s.path);
+    }
+    for (const b of bandsOf(o)) {
+      let path = s.path;
+      if (b.loops && !(path = under.get(b.loops)!)) under.set(b.loops, (path = loopsOf(b.loops)));
+      grown(ctx, path, b.loops ? 'nonzero' : 'evenodd', color, b.grow + width);
+    }
+  }
+}
+
 export function drawObject(ctx: Ctx, o: VectorObject, alpha = 1, color?: string, look?: Look): void {
   const s = shapeOf(o);
   ctx.globalAlpha = alpha * o.opacity;
+  if (o.trim && !color)
+    for (const b of bandsOf(o)) {
+      let path = s.path;
+      if (b.loops && !(path = under.get(b.loops)!)) under.set(b.loops, (path = loopsOf(b.loops)));
+      grown(ctx, path, b.loops ? 'nonzero' : 'evenodd', b.color, b.grow);
+    }
+  if (o.picture && !color) {
+    const img = assetBitmap(o.picture.asset);
+    if (!img) return;
+    ctx.save();
+    ctx.clip(s.path, 'evenodd');
+    ctx.transform(...o.picture.place);
+    ctx.drawImage(img, 0, 0, o.picture.width, o.picture.height);
+    ctx.restore();
+    return;
+  }
   const p = look && !color && isPainted(o, look.light) ? painted(o, look) : null;
   if (p) {
     ctx.save();
@@ -109,11 +168,21 @@ export function drawLayer(
     return;
   }
   const look: Look = { light: d.light ?? null, page: { width: d.width, height: d.height }, ...more };
+  const edge = edgeOf(l);
+  if (edge) {
+    ctx.globalAlpha = l.opacity;
+    drawEdge(
+      ctx,
+      l.objects.filter((o) => o.visible).map((o) => live?.get(o.id) ?? o),
+      edge.color,
+      edge.width,
+    );
+  }
   for (const o of l.objects) {
     if (!o.visible) continue;
     const q = live?.get(o.id) ?? o;
     if (clip && !live?.has(o.id)) {
-      const b = boundsOf(q);
+      const b = fullBounds(q);
       if (b && (b.x > clip.x + clip.width || b.y > clip.y + clip.height || b.x + b.width < clip.x || b.y + b.height < clip.y)) continue;
     }
     drawObject(ctx, q, l.opacity, undefined, look);
@@ -147,6 +216,9 @@ export async function renderDocument(d: TrueStrokeDocument, o: RenderOptions = {
   if (!o.layers && d.scan && !d.scan.stats)
     layers = [{ id: 't', type: 'raster', name: '', visible: true, locked: true, opacity: 1, asset: d.scan.preparedAsset ?? d.scan.originalAsset, marks: [] }];
   await Promise.all(layers.map((l) => (l.type === 'raster' && l.asset ? loadBitmap(l.asset).catch(() => null) : null)));
+  await Promise.all(
+    layers.flatMap((l) => (l.type === 'vector' ? l.objects : [])).map((q) => (q.picture ? loadBitmap(q.picture.asset).catch(() => null) : null)),
+  );
   const images = o.images ?? (await paintAll(layers, { light: d.light ?? null, page: d }, scale));
   ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(canvas.width / r.width, 0, 0, canvas.height / r.height, (-r.x * canvas.width) / r.width, (-r.y * canvas.height) / r.height);

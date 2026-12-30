@@ -1,5 +1,6 @@
 import type { InputPoint, Matrix, Path, Point, Rect, VectorLayer, VectorObject } from '@truestroke/core';
 import {
+  byHand,
   createObject,
   distanceToObject,
   ellipsePath,
@@ -26,6 +27,7 @@ import {
 import { useApp } from '../state/app';
 import { onAssetReady } from '../state/assets';
 import { areas, pourAt, takeAt } from '../state/colour';
+import { addText } from '../state/text';
 import type { NodeRef, Tool } from '../state/editor';
 import { addStroke, change, currentDoc, drawingLayer, select, selectedObjects, setTool, setTools, useEditor } from '../state/editor';
 import { onPainted } from './paints';
@@ -47,7 +49,8 @@ type Drag =
   | { kind: 'node'; object: VectorObject; ref: NodeRef; part: 'point' | 'in' | 'out'; from: Point; refs: NodeRef[]; moved: boolean }
   | { kind: 'path'; index: number }
   | { kind: 'zoom'; from: Point }
-  | { kind: 'pour'; at: Point; p: Point };
+  | { kind: 'pour'; at: Point; p: Point }
+  | { kind: 'type'; p: Point };
 
 const CURSOR: Record<Tool, string> = {
   select: 'default',
@@ -63,6 +66,7 @@ const CURSOR: Record<Tool, string> = {
   ellipse: 'crosshair',
   picker: 'crosshair',
   fill: 'crosshair',
+  text: 'text',
   hand: 'grab',
   zoom: 'zoom-in',
 };
@@ -239,7 +243,7 @@ export class CanvasController {
     if (this.space || e?.button === 1 || s.view.compare !== 'off') return 'hand';
     if (s.stage !== 'draw') return 'hand';
     // A tap is never a stroke by accident, so the bucket takes fingers whatever the setting; dragging moves the canvas.
-    if (s.tool === 'fill') return 'fill';
+    if (s.tool === 'fill' || s.tool === 'text') return s.tool;
     if (e?.pointerType === 'touch' && (this.penSeen || !useApp.getState().settings.fingerDraws)) return 'hand';
     return s.tool;
   }
@@ -294,6 +298,10 @@ export class CanvasController {
     }
     if (tool === 'fill') {
       this.drag = { kind: 'pour', at, p };
+      return;
+    }
+    if (tool === 'text') {
+      this.drag = { kind: 'type', p };
       return;
     }
     if (tool === 'picker') {
@@ -410,6 +418,15 @@ export class CanvasController {
         if (s.tools.pour) void pourAt(g.p);
         else takeAt(g.p);
         break;
+      case 'type': {
+        const o = this.hit(g.p);
+        if (o?.text) {
+          setEd({ tool: 'select' });
+          select([o.id]);
+          setEd({ typing: o.id });
+        } else void addText(g.p);
+        break;
+      }
       case 'pan':
         this.cursor();
         break;
@@ -428,6 +445,14 @@ export class CanvasController {
         const all = pickableObjects(currentDoc()!);
         const hit = g.kind === 'lasso' ? inLasso(all, g.points) : this.overlay.marquee ? inRect(all, this.overlay.marquee) : [];
         select([...(g.add ? s.selection : []), ...hit.map((o) => o.id)]);
+        // A tap on a marked place asks what should go there.
+        if (g.kind === 'marquee' && !this.overlay.marquee) {
+          const spot = s.view.guides ? spotAt(g.from) : -1;
+          if (spot >= 0) {
+            setEd({ spot });
+            useApp.getState().set({ dialog: 'place' });
+          }
+        }
         if (g.kind === 'lasso' && hit.length) setEd({ tool: 'select' });
         break;
       }
@@ -435,7 +460,7 @@ export class CanvasController {
         if (g.moved && s.live) this.commitLive(g.mode === 'move' ? 'Move' : g.mode === 'rotate' ? 'Rotate' : 'Scale');
         break;
       case 'node':
-        if (g.moved && s.live) this.commitLive(g.part === 'point' ? 'Move point' : 'Bend curve');
+        if (g.moved && s.live) this.commitLive(g.part === 'point' ? 'Move point' : 'Bend curve', true);
         break;
       case 'path':
         break;
@@ -464,9 +489,9 @@ export class CanvasController {
     this.paint();
   }
 
-  private commitLive(label: string): void {
+  private commitLive(label: string, points = false): void {
     const live = ed().live!;
-    change(label, (d) => updateObjects(d, new Set(live.keys()), (o) => ({ ...live.get(o.id)!, edited: true })));
+    change(label, (d) => updateObjects(d, new Set(live.keys()), (o) => (points ? byHand(live.get(o.id)!) : { ...live.get(o.id)!, edited: true })));
     setEd({ live: null });
   }
 
@@ -816,7 +841,10 @@ export class CanvasController {
     const p = toCanvas(useViewport.getState(), this.local(e));
     if (s.tool === 'select') {
       const o = this.hit(p);
-      if (o) {
+      if (o?.text) {
+        select([o.id]);
+        setEd({ typing: o.id });
+      } else if (o && !o.picture) {
         setTool('node');
         select([o.id]);
       }
@@ -833,10 +861,15 @@ export class CanvasController {
     const spot = nearestOnPath(o, p);
     if (!spot || spot.d * useViewport.getState().zoom > 12) return;
     change('Add point', (d) =>
-      updateObjects(d, new Set([o.id]), (q) => ({ ...q, edited: true, paths: q.paths.map((r, i) => (i === spot.path ? insertNode(r, spot.seg, spot.t) : r)) })),
+      updateObjects(d, new Set([o.id]), (q) => ({ ...byHand(q), paths: q.paths.map((r, i) => (i === spot.path ? insertNode(r, spot.seg, spot.t) : r)) })),
     );
     setEd({ nodes: [{ path: spot.path, node: spot.seg + 1 }] });
   };
+}
+
+/** The marked place under a point, or -1. */
+export function spotAt(p: Point): number {
+  return (currentDoc()?.guide?.spots ?? []).findIndex((r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.width && p.y <= r.y + r.height);
 }
 
 function rectOf(a: Point, b: Point): Rect {
@@ -867,8 +900,7 @@ export function addPoints(): void {
   if (!o) return;
   change('Add point', (d) =>
     updateObjects(d, new Set([o.id]), (q) => ({
-      ...q,
-      edited: true,
+      ...byHand(q),
       paths: q.paths.map((p, pi) => {
         const last = p.closed ? p.nodes.length : p.nodes.length - 1;
         let at = refs.filter((r) => r.path === pi && r.node < last).map((r) => r.node);
@@ -908,7 +940,7 @@ export function removePoints(): void {
             .reduce((r, i) => removeNode(r, i), p),
         )
         .filter((p) => p.nodes.length > 1);
-      return paths.length ? { ...q, edited: true, paths } : null;
+      return paths.length ? { ...byHand(q), paths } : null;
     }),
   );
   setEd({ nodes: [] });
@@ -920,8 +952,7 @@ export function toggleCorner(): void {
   if (!o || !refs.length) return;
   change('Change point type', (d) =>
     updateObjects(d, new Set([o.id]), (q) => ({
-      ...q,
-      edited: true,
+      ...byHand(q),
       paths: q.paths.map((p, pi) => ({
         ...p,
         nodes: p.nodes.map((n, ni) => {

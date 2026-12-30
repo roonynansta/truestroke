@@ -87,7 +87,8 @@ for (const [i, [f, t]] of all.entries()) {
       y = Math.floor(p.y / G),
       z = Math.ceil(r / G);
     for (let b = Math.max(0, y - z); b <= Math.min(gh - 1, y + z); b++)
-      for (let a = Math.max(0, x - z); a <= Math.min(gw - 1, x + z); a++) for (const q of traced[b * gw + a]!) if (Math.hypot(q.x - p.x, q.y - p.y) <= r) return true;
+      for (let a = Math.max(0, x - z); a <= Math.min(gw - 1, x + z); a++)
+        for (const q of traced[b * gw + a]!) if (Math.hypot(q.x - p.x, q.y - p.y) <= r) return true;
     return false;
   };
   const known = new Uint8Array(gw * gh);
@@ -95,7 +96,8 @@ for (const [i, [f, t]] of all.entries()) {
     const z = Math.ceil(r / G),
       x = Math.floor(p.x / G),
       y = Math.floor(p.y / G);
-    for (let b = Math.max(0, y - z); b <= Math.min(gh - 1, y + z); b++) for (let a = Math.max(0, x - z); a <= Math.min(gw - 1, x + z); a++) known[b * gw + a] = 1;
+    for (let b = Math.max(0, y - z); b <= Math.min(gh - 1, y + z); b++)
+      for (let a = Math.max(0, x - z); a <= Math.min(gw - 1, x + z); a++) known[b * gw + a] = 1;
   };
   const along = (pts: Point[], r: number, wide: number) => {
     let hit = 0,
@@ -137,7 +139,8 @@ for (const [i, [f, t]] of all.entries()) {
     if (cx.x < 0 || cx.y < 0 || cx.x >= w || cx.y >= h) continue;
     // A word counts when strokes run through most of its width.
     let hit = 0;
-    for (let e = 0; e < 8; e++) if ([0.3, 0.5, 0.7].some((fy) => near(to(x + ((x2 - x) * (e + 0.5)) / 8, y + (y2 - y) * fy), Math.max(3 * u, ((y2 - y) * s) / 5)))) hit++;
+    for (let e = 0; e < 8; e++)
+      if ([0.3, 0.5, 0.7].some((fy) => near(to(x + ((x2 - x) * (e + 0.5)) / 8, y + (y2 - y) * fy), Math.max(3 * u, ((y2 - y) * s) / 5)))) hit++;
     sum.words[1]!++;
     if (hit >= 6) sum.words[0]!++;
   }

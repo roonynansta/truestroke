@@ -17,5 +17,16 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/bangers": "^6.0.1",
+    "@fontsource/black-ops-one": "^6.0.1",
+    "@fontsource/bungee": "^6.0.1",
+    "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/luckiest-guy": "^6.0.0",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@fontsource/pixelify-sans": "^6.0.0",
+    "@fontsource/saira-stencil-one": "^6.0.1"
   }
 }

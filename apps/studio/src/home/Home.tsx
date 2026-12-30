@@ -8,6 +8,7 @@ import {
   FolderOpen,
   ImagePlus,
   Keyboard,
+  LayoutTemplate,
   Moon,
   MoveHorizontal,
   Pencil,
@@ -70,6 +71,10 @@ export function Home() {
           <button onClick={() => set({ dialog: 'new' })}>
             <FilePlus2 size={18} />
             New blank drawing
+          </button>
+          <button onClick={() => set({ dialog: 'templates' })}>
+            <LayoutTemplate size={18} />
+            Thumbnail or logo template
           </button>
           <button onClick={() => project.current!.click()}>
             <FolderOpen size={18} />

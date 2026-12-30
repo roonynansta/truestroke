@@ -49,6 +49,8 @@ import {
   setView,
   useDoc,
   useEditor,
+  centreSelected,
+  orderSelected,
 } from '../state/editor';
 import {
   cleanScan,
@@ -70,6 +72,8 @@ import { IconButton, Section, Segments, Slider, Switch } from '../ui/kit';
 import { paintOf, setPaint } from '../state/colour';
 import { ColourPanel, LightSection, PaintControls } from './colour';
 import { ColorRow, Panel } from './parts';
+import { PageSections } from './templates';
+import { TextSection, TrimSection } from './text';
 
 const TONE_PRESETS: { name: string; tone: ToneParams }[] = [
   { name: 'Automatic', tone: DEFAULT_TONE },
@@ -692,15 +696,22 @@ function SelectionPanel() {
           chosen.length > 1
             ? `${chosen.length} ${strokes.length ? 'strokes' : 'shapes'} selected`
             : first.kind === 'shape'
-              ? first.fill
-                ? 'Coloured area'
-                : 'Selected shape'
+              ? first.text
+                ? 'Selected text'
+                : first.picture
+                  ? 'Selected picture'
+                  : first.origin === 'fill'
+                    ? 'Coloured area'
+                    : 'Selected shape'
               : 'Selected stroke'
         }
       >
-        {!onlyFilled && (
+        {chosen.some((o) => !o.fill && !o.picture) && (
           // Coloured areas keep their own paint when lines are recoloured along with them.
-          <ColorRow value={chosen.find((o) => !o.fill)!.color} onChange={(color) => editSelected('Colour', (o) => (o.fill ? o : { ...o, color }), 'color')} />
+          <ColorRow
+            value={chosen.find((o) => !o.fill && !o.picture)!.color}
+            onChange={(color) => editSelected('Colour', (o) => (o.fill ? o : { ...o, color }), 'color')}
+          />
         )}
         {strokes.length > 0 && (
           <Slider
@@ -767,18 +778,40 @@ function SelectionPanel() {
           <p className="note">Double-click the line to add a point there. Drag a round handle to bend the curve; hold Alt to move one side only.</p>
         </Section>
       )}
+      {chosen.length === 1 && first.text && <TextSection key={first.id} o={first} />}
+      {chosen.some((o) => o.kind === 'shape' && !o.picture) && !chosen.every((o) => o.origin === 'fill') && (
+        <TrimSection list={chosen.filter((o) => o.kind === 'shape')} />
+      )}
       {onlyFilled && (
         <>
           <PaintControls paint={paintOf(first)!} set={setPaint} />
           <LightSection />
         </>
       )}
-      <Section title="Refine selection" open={false}>
-        <RefineSliders p={own} set={(q) => setOwn({ ...own, ...q })} />
-        <button className="btn" onClick={() => refineSelection(own)}>
-          Apply to selection
-        </button>
+      <Section title="Place on the page" open={false}>
+        <div className="buttons">
+          <button className="btn" onClick={() => centreSelected('across')}>
+            Centre across
+          </button>
+          <button className="btn" onClick={() => centreSelected('down')}>
+            Centre down
+          </button>
+          <button className="btn" onClick={() => orderSelected('front')}>
+            To the front
+          </button>
+          <button className="btn" onClick={() => orderSelected('back')}>
+            To the back
+          </button>
+        </div>
       </Section>
+      {chosen.some((o) => !o.text && !o.picture && !o.fill) && (
+        <Section title="Refine selection" open={false}>
+          <RefineSliders p={own} set={(q) => setOwn({ ...own, ...q })} />
+          <button className="btn" onClick={() => refineSelection(own)}>
+            Apply to selection
+          </button>
+        </Section>
+      )}
       {strokes.length > 0 && (
         <Section title="Make geometric" open={false}>
           <p className="note">Replaces your line with a perfect form. TrueStroke never does this by itself.</p>
@@ -842,6 +875,7 @@ export function DrawPanel() {
   return (
     <Panel name="Draw">
       {selection.size > 0 && <SelectionPanel key={[...selection].slice(0, 3).join()} />}
+      {doc.guide && !selection.size && !sized && <PageSections />}
       {(!sized || selection.size > 0) && <SelectSection />}
       {sized && (
         <Section title={SIZED[sized]}>
@@ -857,7 +891,11 @@ export function DrawPanel() {
       {!sized && !selection.size && (
         <Section title="Nothing selected">
           <p className="note">
-            {tool === 'node' ? 'Click a line to see its points.' : 'Click a line to change it, drag across several, or pick a drawing tool.'}
+            {tool === 'text'
+              ? 'Tap where the text should go, or tap text to change it.'
+              : tool === 'node'
+                ? 'Click a line to see its points.'
+                : 'Click a line to change it, drag across several, or pick a drawing tool.'}
           </p>
         </Section>
       )}

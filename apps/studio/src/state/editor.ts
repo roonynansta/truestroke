@@ -11,6 +11,10 @@ import {
   pickableObjects,
   redo,
   seal,
+  objectBounds,
+  transformObject,
+  translation,
+  unionBounds,
   undo,
   updateLayer,
   updateObjects,
@@ -20,7 +24,7 @@ import {
 
 export type Stage = 'scan' | 'lines' | 'refine' | 'draw';
 export type Tool =
-  'select' | 'lasso' | 'node' | 'pencil' | 'pen' | 'brush' | 'eraser' | 'path' | 'line' | 'rect' | 'ellipse' | 'picker' | 'fill' | 'hand' | 'zoom';
+  'select' | 'lasso' | 'node' | 'pencil' | 'pen' | 'brush' | 'eraser' | 'path' | 'line' | 'rect' | 'ellipse' | 'picker' | 'fill' | 'text' | 'hand' | 'zoom';
 export type SourceName = 'original' | 'prepared' | 'extracted' | 'refined';
 export type CompareMode = 'off' | 'slider' | 'side' | 'moved';
 export interface NodeRef {
@@ -56,6 +60,8 @@ export interface ViewState {
   scanView: 'photo' | 'page';
   panel: boolean;
   layers: boolean;
+  /** Marks on the page: where a drawing goes, what gets covered or cut off. Never exported. */
+  guides: boolean;
 }
 
 export interface Busy {
@@ -80,6 +86,10 @@ interface EditorState {
   /** Objects as they look during a drag, before the change is committed. */
   live: ReadonlyMap<string, VectorObject> | null;
   engineMs: number;
+  /** Text that was just made and waits to be typed over. */
+  typing: string | null;
+  /** The marked place a drawing is being chosen for. */
+  spot: number;
 }
 
 const VIEW: ViewState = {
@@ -93,6 +103,7 @@ const VIEW: ViewState = {
   scanView: 'photo',
   panel: true,
   layers: true,
+  guides: true,
 };
 const TOOLS: ToolSettings = {
   color: '#1c1b1a',
@@ -121,6 +132,8 @@ export const useEditor = create<EditorState>(() => ({
   preview: null,
   live: null,
   engineMs: 0,
+  typing: null,
+  spot: 0,
 }));
 
 const get = useEditor.getState,
@@ -187,7 +200,7 @@ export function setTool(tool: Tool): void {
     ...(tool === 'select' || tool === 'node' || tool === 'lasso' || tool === 'hand' || tool === 'zoom' ? {} : { selection: new Set<string>() }),
   });
 }
-export const select = (ids: Iterable<string>): void => set({ selection: new Set(ids), nodes: [] });
+export const select = (ids: Iterable<string>): void => set({ selection: new Set(ids), nodes: [], typing: null });
 
 /** The layer new strokes go to. Falls back to a fresh one when the active layer cannot take them. */
 export function drawingLayer(d: TrueStrokeDocument): { doc: TrueStrokeDocument; layer: Layer } {
@@ -232,17 +245,37 @@ export function duplicateSelected(): void {
       return [
         o,
         {
-          ...rest,
+          ...transformObject(rest, translation(m, m)),
           id,
           edited: true,
-          raw: o.raw?.map((r) => ({ ...r, points: r.points.map((v, i) => (i % 3 === 2 ? v : v + m)) })) ?? [],
-          paths: o.paths.map((p) => ({ ...p, nodes: p.nodes.map((n) => ({ ...n, x: n.x + m, y: n.y + m })) })),
         },
       ];
     }),
   );
   if (copies.length) select(copies);
 }
+/** Puts the selection in the middle of the page, across or down. */
+export function centreSelected(way: 'across' | 'down'): void {
+  const d = currentDoc(),
+    b = unionBounds(selectedObjects().map(objectBounds));
+  if (!d || !b) return;
+  const m = translation(way === 'across' ? d.width / 2 - b.x - b.width / 2 : 0, way === 'down' ? d.height / 2 - b.y - b.height / 2 : 0);
+  editSelected('Centre', (o) => ({ ...transformObject(o, m), edited: true }));
+}
+/** Moves the selection in front of, or behind, everything else on its layer. */
+export function orderSelected(to: 'front' | 'back'): void {
+  const ids = get().selection;
+  change(to === 'front' ? 'Bring to front' : 'Send to back', (d) => ({
+    ...d,
+    layers: d.layers.map((l) => {
+      if (l.type !== 'vector' || !l.objects.some((o) => ids.has(o.id))) return l;
+      const those = l.objects.filter((o) => ids.has(o.id)),
+        rest = l.objects.filter((o) => !ids.has(o.id));
+      return { ...l, objects: to === 'front' ? [...rest, ...those] : [...those, ...rest] };
+    }),
+  }));
+}
+
 /** What can be selected right now: seen, unlocked, and on a layer that is too. */
 export const selectable = (d: TrueStrokeDocument): VectorObject[] => pickableObjects(d).filter((o) => !o.locked && o.visible);
 

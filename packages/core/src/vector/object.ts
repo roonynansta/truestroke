@@ -4,6 +4,8 @@ import type { RawPath } from '../extract/trace';
 import type { Path, PathNode } from '../stroke/bezier';
 import { flattenPath, pathBounds } from '../stroke/bezier';
 import type { FillStyle } from '../fill/style';
+import type { TextStyle } from '../text/layout';
+import type { Trim } from './trim';
 
 /**
  * One piece of artwork.
@@ -25,11 +27,25 @@ export interface VectorObject {
   sources?: string[];
   /** True once the artist changed the geometry by hand; global refinement then leaves it alone. */
   edited?: boolean;
-  origin: 'scan' | 'pencil' | 'pen' | 'brush' | 'path' | 'shape' | 'fill';
-  /** Areas filled with the bucket: what they are made of. `color` is the first colour. */
+  origin: 'scan' | 'pencil' | 'pen' | 'brush' | 'path' | 'shape' | 'fill' | 'text' | 'picture';
+  /** Filled shapes: what they are made of. `color` is the first colour. */
   fill?: FillStyle;
+  /** Filled shapes: an outline and a block behind them. */
+  trim?: Trim;
+  /** Letters: the words and how they are set. Gone once the shapes are changed by hand. */
+  text?: TextStyle;
+  /** A picture cut out along the shape. */
+  picture?: PlacedPicture;
   /** Raster layers only: paints out instead of painting in. */
   erase?: boolean;
+}
+
+/** A stored image; `place` turns its pixels into document positions. */
+export interface PlacedPicture {
+  asset: string;
+  width: number;
+  height: number;
+  place: Matrix;
 }
 
 export function createObject(init: Pick<VectorObject, 'kind' | 'paths'> & Partial<VectorObject>): VectorObject {
@@ -79,6 +95,15 @@ export const translation = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
 export function scaling(sx: number, sy: number, c: Point): Matrix {
   return [sx, 0, 0, sy, c.x - c.x * sx, c.y - c.y * sy];
 }
+/** `b` first, then `a`. */
+export const multiply = (a: Matrix, b: Matrix): Matrix => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5],
+];
 export function rotation(angle: number, c: Point): Matrix {
   const s = Math.sin(angle),
     k = Math.cos(angle);
@@ -108,7 +133,14 @@ export function transformObject(o: VectorObject, m: Matrix, scaleWidth = true): 
     }
     return { ...r, points };
   });
-  return { ...o, paths: o.paths.map((p) => ({ ...p, nodes: p.nodes.map(map) })), ...(raw ? { raw } : {}) };
+  const out: VectorObject = { ...o, paths: o.paths.map((p) => ({ ...p, nodes: p.nodes.map(map) })), ...(raw ? { raw } : {}) };
+  if (o.text) out.text = { ...o.text, place: multiply(m, o.text.place) };
+  if (o.picture) out.picture = { ...o.picture, place: multiply(m, o.picture.place) };
+  if (o.trim && k !== 1) {
+    const { outline: a, block: b } = o.trim;
+    out.trim = { ...(a ? { outline: { ...a, width: a.width * k } } : {}), ...(b ? { block: { ...b, x: b.x * k, y: b.y * k } } : {}) };
+  }
+  return out;
 }
 
 export function setObjectWidth(o: VectorObject, width: number): VectorObject {
@@ -137,6 +169,12 @@ export function hasVariableWidth(p: Path): boolean {
     hi = Math.max(hi, n.w);
   }
   return hi - lo > Math.max(0.15, hi * 0.06);
+}
+
+/** An object whose shape is now changed by hand: letters stop being text. */
+export function byHand(o: VectorObject): VectorObject {
+  const { text: _text, ...rest } = o;
+  return { ...rest, edited: true };
 }
 
 export const countNodes = (objects: VectorObject[]): number => objects.reduce((s, o) => s + o.paths.reduce((t, p) => t + p.nodes.length, 0), 0);
@@ -179,6 +217,8 @@ export function hitTest(objects: VectorObject[], pt: Point, radius: number): Vec
     if (!o.visible || o.locked) continue;
     const b = objectBounds(o);
     if (!b || pt.x < b.x - radius || pt.y < b.y - radius || pt.x > b.x + b.width + radius || pt.y > b.y + b.height + radius) continue;
+    // The room between letters counts as the text itself.
+    if (o.text && pt.x >= b.x && pt.y >= b.y && pt.x <= b.x + b.width && pt.y <= b.y + b.height) return o;
     const d = distanceToObject(o, pt);
     if (d === 0) return o;
     if (d < nearD) {

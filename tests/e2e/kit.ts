@@ -99,3 +99,11 @@ export async function toColour(page: Page) {
   await expect(page.getByRole('radiogroup', { name: 'Texture' })).toBeVisible({ timeout: 20_000 });
 }
 export const pick = (page: Page, name: string) => page.locator('.materials label', { hasText: name }).first().click();
+
+export async function template(page: Page, name: string, size = 'YouTube thumbnail') {
+  await page.goto('./');
+  await button(page, 'Thumbnail or logo template').click();
+  await page.getByRole('dialog').getByText(size, { exact: true }).click();
+  await button(page, new RegExp(`^${name}`)).click();
+  await expect(page.getByText('How it looks small')).toBeVisible({ timeout: 20_000 });
+}

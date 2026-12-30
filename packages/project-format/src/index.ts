@@ -1,6 +1,18 @@
 import { strFromU8, strToU8, unzip, zip } from 'fflate';
-import type { FillStyle, Layer, Path, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { assetsOf, compactObject, createId, DEFAULT_EXTRACT, DEFAULT_GEOMETRY, DEFAULT_REFINE, DEFAULT_TONE, fillStyle, MATERIALS } from '@truestroke/core';
+import type { FillStyle, Layer, Matrix, Path, TrueStrokeDocument, VectorObject } from '@truestroke/core';
+import {
+  assetsOf,
+  compactObject,
+  createId,
+  DEFAULT_EXTRACT,
+  DEFAULT_GEOMETRY,
+  DEFAULT_REFINE,
+  DEFAULT_TONE,
+  fillStyle,
+  MATERIALS,
+  MAX_TEXT,
+  textStyle,
+} from '@truestroke/core';
 
 /** Raised when a file is not a usable project. The message is written for the artist. */
 export class ProjectFormatError extends Error {
@@ -175,6 +187,10 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     }));
     return list.length ? { nodes: list, closed: v.closed === true } : null;
   };
+  const matrix = (v: unknown): Matrix => {
+    const m = Array.isArray(v) && v.length === 6 ? v.map((q) => num(q, NaN)) : [];
+    return m.length === 6 && m.every(Number.isFinite) ? (m as Matrix) : [1, 0, 0, 1, 0, 0];
+  };
   const fill = (v: Record<string, unknown>): FillStyle => {
     const { color: _own, ...base } = fillStyle(MATERIALS.find((m) => m.id === v.material)?.id ?? 'flat');
     return {
@@ -199,9 +215,39 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       opacity: num(v.opacity, 1, 0, 1),
       visible: v.visible !== false,
       locked: v.locked === true,
-      origin: (['scan', 'pencil', 'pen', 'brush', 'path', 'shape', 'fill'] as const).find((o) => o === v.origin) ?? 'pen',
+      origin: (['scan', 'pencil', 'pen', 'brush', 'path', 'shape', 'fill', 'text', 'picture'] as const).find((o) => o === v.origin) ?? 'pen',
     };
     if (isObj(v.fill)) out.fill = fill(v.fill);
+    if (isObj(v.trim)) {
+      const { outline: a, block: b } = v.trim;
+      out.trim = {
+        ...(isObj(a) ? { outline: { color: color(a.color, '#000000'), width: num(a.width, 0, 0, 5000) } } : {}),
+        ...(isObj(b) ? { block: { color: color(b.color, '#000000'), x: num(b.x, 0, -20_000, 20_000), y: num(b.y, 0, -20_000, 20_000) } } : {}),
+      };
+    }
+    if (isObj(v.text) && typeof v.text.value === 'string') {
+      const t = v.text,
+        base = textStyle();
+      out.text = {
+        value: (t.value as string).slice(0, MAX_TEXT),
+        font: typeof t.font === 'string' && /^[a-z0-9-]{1,40}$/.test(t.font) ? t.font : base.font,
+        size: num(t.size, base.size, 0.1, LIMITS.side),
+        spacing: num(t.spacing, 0, -100, 500),
+        leading: num(t.leading, base.leading, 0.1, 10),
+        align: t.align === 'left' || t.align === 'right' ? t.align : 'center',
+        curve: num(t.curve, 0, -100, 100),
+        ...(typeof t.ring === 'number' && t.ring > 0 ? { ring: num(t.ring, 1, 1, 1e5) } : {}),
+        ...(isObj(t.fit) ? { fit: { width: num(t.fit.width, width, 1, 1e5), height: num(t.fit.height, height, 1, 1e5) } } : {}),
+        slant: num(t.slant, 0, -60, 60),
+        place: matrix(t.place),
+      };
+    }
+    if (isObj(v.picture)) {
+      const q = v.picture;
+      // A picture without its image cannot be drawn.
+      if (typeof q.asset !== 'string') return null;
+      out.picture = { asset: q.asset.slice(0, 200), width: num(q.width, 1, 1, LIMITS.side), height: num(q.height, 1, 1, LIMITS.side), place: matrix(q.place) };
+    }
     if (Array.isArray(v.raw)) {
       const raw = v.raw
         .filter(isObj)
@@ -235,7 +281,12 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     };
     return v.type === 'raster'
       ? { ...base, type: 'raster', asset: str(v.asset) ?? null, marks: list(v.marks) }
-      : { ...base, type: 'vector', objects: list(v.objects) };
+      : {
+          ...base,
+          type: 'vector',
+          objects: list(v.objects),
+          ...(isObj(v.edge) ? { edge: { color: color(v.edge.color, '#ffffff'), width: num(v.edge.width, 0, 0, 5000) } } : {}),
+        };
   });
 
   const doc: TrueStrokeDocument = {
@@ -257,6 +308,17 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       strength: num(lamp.strength, 0.6, 0, 1),
       look: lamp.look === 'comic' ? 'comic' : 'soft',
     };
+  const g = input.guide;
+  if (isObj(g)) {
+    const spots = (Array.isArray(g.spots) ? g.spots : [])
+      .filter(isObj)
+      .slice(0, 8)
+      .map((b) => ({ x: num(b.x, 0), y: num(b.y, 0), width: num(b.width, width, 1, LIMITS.side), height: num(b.height, height, 1, LIMITS.side) }));
+    doc.guide = {
+      kind: (['thumbnail', 'icon', 'logo'] as const).find((q) => q === g.kind) ?? 'picture',
+      ...(spots.length ? { spots } : {}),
+    };
+  }
   const s = input.scan;
   if (isObj(s) && typeof s.originalAsset === 'string') {
     const g = isObj(s.geometry) ? s.geometry : {};

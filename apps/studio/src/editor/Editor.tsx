@@ -30,7 +30,9 @@ import {
   Settings,
   Slash,
   Spline,
+  LayoutTemplate,
   Square,
+  Type,
   Undo2,
   ZoomIn,
 } from 'lucide-react';
@@ -39,6 +41,7 @@ import { useApp } from '../state/app';
 import type { Stage as StageName, Tool } from '../state/editor';
 import { change, objectsOfRole, redoStep, setTool, setTools, setView, undoStep, useDoc, useEditor } from '../state/editor';
 import { leaveProject, saveProject } from '../state/projects';
+import { carryDrawing } from '../state/templates';
 import { goTo } from '../state/workflow';
 import { surface } from '../canvas/controller';
 import { useViewport } from '../canvas/viewport';
@@ -181,6 +184,9 @@ function TopBar() {
           <MenuItem icon={<FileDown size={15} />} keys="Mod+E" onClick={() => dialog('export')}>
             Export…
           </MenuItem>
+          <MenuItem icon={<LayoutTemplate size={15} />} onClick={carryDrawing}>
+            Put it in a template…
+          </MenuItem>
           <hr />
           <MenuItem icon={<Settings size={15} />} onClick={() => dialog('settings')}>
             Settings
@@ -208,6 +214,7 @@ const TOOLS: ({ id: Tool; name: string; keys: string; icon: typeof Hand } | null
   { id: 'brush', name: 'Brush', keys: 'B', icon: Brush },
   { id: 'eraser', name: 'Eraser', keys: 'E', icon: Eraser },
   { id: 'fill', name: 'Colour areas', keys: 'F', icon: PaintBucket },
+  { id: 'text', name: 'Text', keys: 'T', icon: Type },
   null,
   { id: 'path', name: 'Curve', keys: 'K', icon: PenTool },
   { id: 'line', name: 'Line', keys: 'L', icon: Slash },

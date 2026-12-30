@@ -48,13 +48,14 @@ export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; k: number
   c.height = Math.max(1, Math.round(d.height * k));
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.scale(k, k);
-  for (const l of lines) if (l.type === 'vector') for (const o of l.objects) if (o.visible) drawObject(g, o, 1 / Math.max(0.05, o.opacity), '#000000');
+  for (const l of lines)
+    if (l.type === 'vector') for (const o of l.objects) if (o.visible && !o.fill && !o.picture) drawObject(g, o, 1 / Math.max(0.05, o.opacity), '#000000');
   for (const l of lines) if (l.type === 'raster') drawLayer(g, { ...l, opacity: 1 }, d);
   const px = g.getImageData(0, 0, c.width, c.height).data,
     ink = new Uint8Array(c.width * c.height);
   for (let i = 0; i < ink.length; i++) ink[i] = px[i * 4 + 3]!;
   const ends = lineEnds(
-      lines.flatMap((l) => (l.type === 'vector' ? l.objects : [])),
+      lines.flatMap((l) => (l.type === 'vector' ? l.objects.filter((o) => !o.fill && !o.picture) : [])),
       k,
     ),
     job = { ink, width: c.width, height: c.height, ends, gap: gap * k };
@@ -64,10 +65,16 @@ export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; k: number
   return { map, k };
 }
 
-/** The coloured area under a point, topmost first. */
+/** The topmost shape with paint under a point: a coloured area, a part of a template or a letter. */
 export function fillAt(d: TrueStrokeDocument, p: { x: number; y: number }): VectorObject | null {
-  const list = colourLayer(d)?.objects ?? [];
-  for (let i = list.length - 1; i >= 0; i--) if (list[i]!.visible && distanceToObject(list[i]!, p) === 0) return list[i]!;
+  for (let n = d.layers.length - 1; n >= 0; n--) {
+    const l = d.layers[n]!;
+    if (l.type !== 'vector' || !l.visible || l.locked || l.role === 'extracted') continue;
+    for (let i = l.objects.length - 1; i >= 0; i--) {
+      const o = l.objects[i]!;
+      if (o.visible && o.fill && distanceToObject(o, p) === 0) return o;
+    }
+  }
   return null;
 }
 
@@ -96,17 +103,23 @@ export async function pourAt(p: { x: number; y: number }): Promise<void> {
     r = await map,
     d = currentDoc(),
     id = regionAt(r, p.x * k, p.y * k);
-  if (!d || d.id !== start.id || !id) return;
+  if (!d || d.id !== start.id) return;
   const look = dress(get().tools.paint),
-    under = fillAt(d, p),
-    size = regionCover(r, id) / (k * k),
+    under = fillAt(d, p);
+  // Letters and the parts of a template take paint as a whole, unless the artist's own lines close off an area on top.
+  if (under && under.origin !== 'fill' && (under.text || !id || r.open.has(id))) {
+    change('Repaint', (q) => updateObjects(q, new Set([under.id]), (o) => ({ ...o, ...look })));
+    return;
+  }
+  if (!id) return;
+  const size = regionCover(r, id) / (k * k),
     layer = colourLayer(d);
   if (layer && (!layer.visible || layer.locked)) {
     useApp.getState().toast('The Colour layer is hidden or locked. Show and unlock it under Layers first.');
     return;
   }
   // The same area as before takes the new paint; where a line now divides it, the new part lies on top.
-  if (under && Math.abs(shapeArea(under) - size) < size * 0.12) {
+  if (under?.origin === 'fill' && Math.abs(shapeArea(under) - size) < size * 0.12) {
     change('Repaint area', (q) => updateObjects(q, new Set([under.id]), (o) => ({ ...o, ...look })));
     return;
   }
@@ -132,7 +145,7 @@ export async function pourAll(): Promise<void> {
       const id = r.label[y * r.width + x]!;
       if (!inside.has(id) || (x * 7 + y * 13) % 11 === 0) inside.set(id, y * r.width + x);
     }
-  for (const [id, i] of inside) if (fillAt(d, { x: ((i % r.width) + 0.5) / k, y: (Math.floor(i / r.width) + 0.5) / k })) taken[id] = 1;
+  for (const [id, i] of inside) if (fillAt(d, { x: ((i % r.width) + 0.5) / k, y: (Math.floor(i / r.width) + 0.5) / k })?.origin === 'fill') taken[id] = 1;
   const look = dress(get().tools.paint),
     made: VectorObject[] = [];
   for (let id = 1; id < r.size.length; id++) {
