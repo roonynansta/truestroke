@@ -19,7 +19,8 @@ export function detectPaper(src: Raster): PaperDetection | null {
   const small = fitRaster(src, 480);
   const scale = src.width / small.width;
   const { width: w, height: h } = small;
-  const gray = gaussianBlur(toGray(small), 2);
+  const plain = toGray(small),
+    gray = gaussianBlur(plain, 2);
   const base = otsu(histogram(gray.data));
   let best: PaperDetection | null = null;
   for (const t of [base, clamp(base + 18, 0, 250), clamp(base - 18, 5, 255)]) {
@@ -43,10 +44,47 @@ export function detectPaper(src: Raster): PaperDetection | null {
       square = Math.min(square, 1 - Math.abs(angleBetween(a.x - b.x, a.y - b.y, c.x - b.x, c.y - b.y) - Math.PI / 2) / (Math.PI / 2));
     }
     const confidence = clamp((hullFit - 0.8) / 0.2, 0, 1) * clamp((fill - 0.6) / 0.35, 0, 1) * clamp(square * 1.4, 0, 1);
-    if (confidence > (best?.confidence ?? 0.3))
+    if (confidence > (best?.confidence ?? 0.3) && hasEdges(plain.data, w, h, quad))
       best = { confidence, quad: inset(quad, 0.012).map((p) => ({ x: clamp(p.x * scale, 0, src.width), y: clamp(p.y * scale, 0, src.height) })) as Quad };
   }
   return best;
+}
+
+/**
+ * Every side that lies inside the picture has to be the edge of a sheet: a sudden step from paper to something darker,
+ * all along. In a close-up the light falls off or a hand's shadow crosses the paper, and that is a gentle slope.
+ * Cutting a drawing in two is far worse than leaving some table around it.
+ */
+function hasEdges(d: Uint8Array, w: number, h: number, quad: Quad): boolean {
+  const at = (x: number, y: number) => {
+    const i = Math.round(x),
+      j = Math.round(y);
+    return i < 0 || j < 0 || i >= w || j >= h ? NaN : d[j * w + i]!;
+  };
+  const middle = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1]!;
+  return quad.every((a, i) => {
+    const b = quad[(i + 1) % 4]!,
+      l = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+      nx = (b.y - a.y) / l,
+      ny = -(b.x - a.x) / l,
+      steps: number[] = [];
+    let sudden = 0;
+    for (let e = 2; e < 48; e++) {
+      const x = a.x + ((b.x - a.x) * e) / 50,
+        y = a.y + ((b.y - a.y) * e) / 50,
+        out = [7, 9, 11].map((q) => at(x + nx * q, y + ny * q)),
+        inn = [7, 9, 11].map((q) => at(x - nx * q, y - ny * q));
+      if ([...out, ...inn].some(Number.isNaN)) continue;
+      const step = middle(inn) - middle(out);
+      steps.push(step);
+      let most = 0;
+      for (let q = -6; q <= 6; q++) most = Math.max(most, at(x + nx * (q - 1.5), y + ny * (q - 1.5)) - at(x + nx * (q + 1.5), y + ny * (q + 1.5)));
+      if (step > 12 && most > step * 0.6) sudden++;
+    }
+    // Too little of it in view: the sheet runs out of the picture on this side.
+    if (steps.length < 10) return true;
+    return middle(steps) > 20 && sudden > steps.length * 0.35;
+  });
 }
 
 /** Pulls the corners in a little, so the edge of the sheet is not mistaken for a drawn line. */

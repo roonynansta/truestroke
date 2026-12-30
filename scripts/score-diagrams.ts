@@ -5,7 +5,7 @@
  * shares of those lines with a traced stroke beside them, `words` the share of words that were traced at all, and
  * `extra` the share of traced line that belongs to nothing anyone marked: grid lines, shadows, page edges.
  */
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Point, Raster } from '@truestroke/core';
@@ -26,6 +26,7 @@ import {
   refineDrawing,
   straightenScan,
 } from '@truestroke/core';
+import { drawObjects } from './lib/raster-vector';
 
 interface Truth {
   w: number;
@@ -145,6 +146,27 @@ for (const [i, [f, t]] of all.entries()) {
   for (const { p, l } of dots) {
     total += l;
     if (!known[Math.floor(p.y / G) * gw + Math.floor(p.x / G)]) extra += l;
+  }
+  if (process.env.PAIRS) {
+    // The page with its marks in red, beside the traced lines.
+    const s2 = 1000 / w,
+      sheet = createCanvas(2000, Math.round(h * s2)),
+      z = sheet.getContext('2d'),
+      put = (r: Raster, x: number) => {
+        const q = createCanvas(r.width, r.height),
+          e = q.getContext('2d'),
+          d = e.createImageData(r.width, r.height);
+        d.data.set(r.data);
+        e.putImageData(d, 0, 0);
+        z.drawImage(q, x, 0, 1000, sheet.height);
+      };
+    put(page, 0);
+    put(
+      drawObjects(lines, w, h, undefined, () => [20, 20, 20]),
+      1000,
+    );
+    mkdirSync(process.env.PAIRS, { recursive: true });
+    writeFileSync(`${process.env.PAIRS}/${basename(f).replace(/\.\w+$/, '')}.jpg`, sheet.toBuffer('image/jpeg', 80));
   }
   const share = ([a, b]: number[]) => (b ? Math.round((a! / b) * 1000) / 1000 : null);
   appendFileSync(
