@@ -141,6 +141,8 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
     say(`This photo is very large, so it is worked on at ${info.width} × ${info.height}. The full original stays in the project.`);
   if (logo) say('This looks like a logo, so it will become solid shapes with crisp edges. You can change that in the Lines step.');
   else if (art.lightOnDark) say('This is light on dark, so the light marks will be traced. You can change that in the Lines step.');
+  if (!logo && Math.max(info.fullWidth, info.fullHeight) < 1000)
+    say('This picture is small, so thin lines may break. The full-size photo from the camera, not one sent through a chat, gives cleaner lines.');
   if (info.paper) say('Found the edges of the page. Drag a corner if one is off.');
   void refreshPreview();
   return true;
