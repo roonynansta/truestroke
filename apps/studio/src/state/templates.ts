@@ -1,8 +1,9 @@
-import type { FontData, Palette, Rect, Template, TrueStrokeDocument, VectorObject, PageSize } from '@truestroke/core';
+import type { FontData, LayerEdge, Palette, Rect, Template, TrueStrokeDocument, VectorObject, PageSize } from '@truestroke/core';
 import {
   artworkOf,
   createId,
   createObject,
+  edgeOf,
   fontsOf,
   fromTemplate,
   layerByRole,
@@ -11,6 +12,7 @@ import {
   placeInto,
   rectPath,
   transformObject,
+  unionBounds,
   vectorLayer,
 } from '@truestroke/core';
 import { useApp } from './app';
@@ -30,6 +32,8 @@ export interface Carried {
   name: string;
   objects: VectorObject[];
   page: { width: number; height: number };
+  /** The thick edge of a drawing coloured as a logo; it belongs to the look. */
+  edge?: LayerEdge;
   assets: Map<string, Blob>;
 }
 let carried: Carried | null = null;
@@ -40,12 +44,13 @@ export const dropCarried = (): void => {
 
 function pack(d: TrueStrokeDocument, blob: (id: string) => Blob | undefined): Carried | null {
   const objects = artworkOf(d),
+    edge = d.look && d.layers.map((l) => (l.type === 'vector' && l.visible ? edgeOf(l) : null)).find((e) => !!e),
     assets = new Map<string, Blob>();
   for (const o of objects) {
     const b = o.picture && blob(o.picture.asset);
     if (b) assets.set(o.picture!.asset, b);
   }
-  return objects.length ? { name: d.name, objects, page: { width: d.width, height: d.height }, assets } : null;
+  return objects.length ? { name: d.name, objects, page: { width: d.width, height: d.height }, assets, ...(edge ? { edge } : {}) } : null;
 }
 
 /** Takes the open drawing along and offers the templates. */
@@ -88,16 +93,23 @@ const boxFor = (d: TrueStrokeDocument, at: number): { box: Rect; spot: number } 
   return spot >= 0 ? { box: spots[spot]!, spot } : { box: { x: d.width * 0.15, y: d.height * 0.15, width: d.width * 0.7, height: d.height * 0.7 }, spot: -1 };
 };
 
-function addAbove(label: string, name: string, make: (d: TrueStrokeDocument, box: Rect) => VectorObject[], at: number): void {
+function addAbove(
+  label: string,
+  name: string,
+  make: (d: TrueStrokeDocument, box: Rect) => VectorObject[],
+  at: number,
+  own?: (made: VectorObject[]) => LayerEdge | null,
+): void {
   const d = currentDoc();
   if (!d) return;
   const { box, spot } = boxFor(d, at),
     objects = make(d, box);
   if (!objects.length) return;
+  const kept = own?.(objects);
   // A light edge keeps a character from sinking into a busy background.
   const layer = vectorLayer(name.slice(0, 60), {
     objects,
-    ...(d.guide && d.guide.kind !== 'logo' ? { edge: { color: '#ffffff', width: Math.max(d.width, d.height) * 0.006 } } : {}),
+    ...(kept ? { edge: kept } : d.guide && d.guide.kind !== 'logo' ? { edge: { color: '#ffffff', width: Math.max(d.width, d.height) * 0.006 } } : {}),
   });
   change(label, (q) => {
     const below = layerByRole(q, 'colour'),
@@ -124,6 +136,14 @@ export async function putArtwork(art: Carried, at = 0): Promise<void> {
         o.picture ? { ...o, picture: { ...o.picture, asset: names.get(o.picture.asset)! } } : o,
       ),
     at,
+    (made) => {
+      const was = unionBounds(art.objects.map(objectBounds)),
+        is = unionBounds(made.map(objectBounds)),
+        e = art.edge;
+      if (!e || !was || !is) return null;
+      const k = is.width / Math.max(1, was.width);
+      return { ...e, width: e.width * k, ...(e.drop ? { drop: e.drop * k } : {}), ...(e.outer ? { outer: { ...e.outer, width: e.outer.width * k } } : {}) };
+    },
   );
 }
 

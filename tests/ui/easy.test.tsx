@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { packProject, unpackProject } from '@truestroke/project-format';
 import type { VectorLayer } from '@truestroke/core';
 import { exportPdf, exportSvg, layerByRole } from '@truestroke/core';
@@ -38,6 +38,11 @@ const shot = async (name: string) => {
 };
 
 beforeEach(async () => {
+  vi.stubGlobal('fetch', async (path: string) =>
+    /^\.\/fonts\/[a-z0-9-]+\.json$/.test(path)
+      ? new Response(readFileSync(`apps/studio/public/${path.slice(2)}`, 'utf8'))
+      : new Response(null, { status: 404 }),
+  );
   await db.projects.clear();
   await db.assets.clear();
   useEditor.setState({ history: null, busy: null, preview: null, selection: new Set() });
@@ -118,4 +123,16 @@ it('goes from a photo to a coloured logo in the easy view', async () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Background' }));
   });
   expect(layerByRole(currentDoc()!, 'backdrop')!.visible).toBe(false);
+
+  // On a template it keeps its own thick edge, made smaller along with it.
+  const edge = colourLayer(currentDoc()!)!.edge!;
+  await press('Use a template');
+  await waitFor(() => screen.getByRole('button', { name: /^Big number/ }));
+  await press(/^Big number/);
+  await waitFor(() => expect(currentDoc()!.width).toBe(1280), { timeout: 20_000 });
+  await waitFor(() => expect(currentDoc()!.layers).toHaveLength(3));
+  const placed = currentDoc()!.layers.find((l) => l.type === 'vector' && l.edge) as VectorLayer;
+  expect(placed.edge!.color).toBe(edge.color);
+  expect(placed.edge!.outer!.width).toBeLessThan(edge.outer!.width);
+  await shot('on-a-template');
 }, 90_000);
