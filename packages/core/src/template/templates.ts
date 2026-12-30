@@ -354,7 +354,7 @@ export function fromTemplate(choice: TemplateChoice, fonts: (id: string) => Font
     front = vectorLayer('Words', { objects: s.front });
   return {
     id: createId('p'),
-    name: choice.name ?? `${info.name} ${choice.size.name.toLowerCase()}`,
+    name: choice.name ?? `${info.name}, ${choice.size.name}`,
     width,
     height,
     background: info.kind === 'logo' ? 'transparent' : palette.deep,

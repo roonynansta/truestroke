@@ -196,6 +196,8 @@ export interface RenderOptions {
   region?: Rect;
   /** Coloured areas that are painted already. */
   images?: Map<string, Painted>;
+  /** Made at once from the small pictures the screen uses; good for a preview. */
+  quick?: boolean;
 }
 
 /** Draws the finished artwork to a new canvas, for export and thumbnails. */
@@ -219,10 +221,10 @@ export async function renderDocument(d: TrueStrokeDocument, o: RenderOptions = {
   await Promise.all(
     layers.flatMap((l) => (l.type === 'vector' ? l.objects : [])).map((q) => (q.picture ? loadBitmap(q.picture.asset).catch(() => null) : null)),
   );
-  const images = o.images ?? (await paintAll(layers, { light: d.light ?? null, page: d }, scale));
+  const images = o.images ?? (o.quick ? undefined : await paintAll(layers, { light: d.light ?? null, page: d }, scale));
   ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(canvas.width / r.width, 0, 0, canvas.height / r.height, (-r.x * canvas.width) / r.width, (-r.y * canvas.height) / r.height);
-  for (const l of layers) drawLayer(ctx, l, d, null, undefined, { images });
+  for (const l of layers) drawLayer(ctx, l, d, null, undefined, images ? { images } : { small: true });
   return canvas;
 }
 

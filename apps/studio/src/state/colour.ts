@@ -65,14 +65,17 @@ export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; k: number
   return { map, k };
 }
 
-/** The topmost shape with paint under a point: a coloured area, a part of a template or a letter. */
-export function fillAt(d: TrueStrokeDocument, p: { x: number; y: number }): VectorObject | null {
+/**
+ * The topmost shape with paint under a point: a coloured area, a part of a template or a letter. `solid` looks past
+ * faint parts, such as rays over a background.
+ */
+export function fillAt(d: TrueStrokeDocument, p: { x: number; y: number }, solid = false): VectorObject | null {
   for (let n = d.layers.length - 1; n >= 0; n--) {
     const l = d.layers[n]!;
     if (l.type !== 'vector' || !l.visible || l.locked || l.role === 'extracted') continue;
     for (let i = l.objects.length - 1; i >= 0; i--) {
       const o = l.objects[i]!;
-      if (o.visible && o.fill && distanceToObject(o, p) === 0) return o;
+      if (o.visible && o.fill && !(solid && o.opacity < 0.5) && distanceToObject(o, p) === 0) return o;
     }
   }
   return null;
@@ -95,6 +98,29 @@ const add = (d: TrueStrokeDocument, objects: VectorObject[]): TrueStrokeDocument
 };
 const dress = ({ color, ...fill }: Paint) => ({ color, fill });
 
+/** White paper cut to the outside of a line drawing, so that it does not vanish on a busy page. */
+export async function paperBehind(objects: VectorObject[], page: { width: number; height: number }): Promise<VectorObject[]> {
+  const k = Math.min(1, 1000 / Math.max(page.width, page.height)),
+    c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(page.width * k));
+  c.height = Math.max(1, Math.round(page.height * k));
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.scale(k, k);
+  for (const o of objects) drawObject(g, o, 1 / Math.max(0.05, o.opacity), '#000000');
+  const px = g.getImageData(0, 0, c.width, c.height).data,
+    ink = Uint8Array.from({ length: c.width * c.height }, (_, i) => px[i * 4 + 3]!),
+    gap = 24 * pixelUnit(page.width, page.height) * k,
+    ends = lineEnds(objects, k),
+    r = await paintEngine.run('areas', { ink, width: c.width, height: c.height, ends, gap }).catch(() => findRegions(ink, c.width, c.height, ends, gap)),
+    out: VectorObject[] = [];
+  for (let id = 1; id < r.size.length; id++) {
+    if (r.size[id]! < 12 || r.open.has(id)) continue;
+    const o = regionObject(r, id, 1 / k, { color: '#ffffff', fill: { ...dress(fillStyle('flat')).fill, raise: 0, shine: 0 } });
+    if (o) out.push(o);
+  }
+  return out;
+}
+
 /** Pours the current paint into the area under a point. */
 export async function pourAt(p: { x: number; y: number }): Promise<void> {
   const start = currentDoc();
@@ -105,7 +131,7 @@ export async function pourAt(p: { x: number; y: number }): Promise<void> {
     id = regionAt(r, p.x * k, p.y * k);
   if (!d || d.id !== start.id) return;
   const look = dress(get().tools.paint),
-    under = fillAt(d, p);
+    under = fillAt(d, p, true) ?? fillAt(d, p);
   // Letters and the parts of a template take paint as a whole, unless the artist's own lines close off an area on top.
   if (under && under.origin !== 'fill' && (under.text || !id || r.open.has(id))) {
     change('Repaint', (q) => updateObjects(q, new Set([under.id]), (o) => ({ ...o, ...look })));

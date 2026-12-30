@@ -691,6 +691,7 @@ function SelectionPanel() {
     editSelected('Make geometric', (o) => (o.kind === 'stroke' ? { ...o, edited: true, paths: o.paths.map((p) => snapPath(p, shape)) } : o));
   return (
     <>
+      {chosen.length === 1 && first.text && <TextSection key={first.id} o={first} />}
       <Section
         title={
           chosen.length > 1
@@ -778,7 +779,6 @@ function SelectionPanel() {
           <p className="note">Double-click the line to add a point there. Drag a round handle to bend the curve; hold Alt to move one side only.</p>
         </Section>
       )}
-      {chosen.length === 1 && first.text && <TextSection key={first.id} o={first} />}
       {chosen.some((o) => o.kind === 'shape' && !o.picture) && !chosen.every((o) => o.origin === 'fill') && (
         <TrimSection list={chosen.filter((o) => o.kind === 'shape')} />
       )}

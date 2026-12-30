@@ -148,7 +148,7 @@ export function openDocument(doc: TrueStrokeDocument, createdAt: number, saved: 
     createdAt,
     saved,
     stage,
-    tool: stage === 'draw' && !doc.scan ? 'pen' : 'select',
+    tool: stage === 'draw' && !doc.scan && !doc.guide ? 'pen' : 'select',
     selection: new Set(),
     nodes: [],
     busy: null,

@@ -1298,6 +1298,13 @@ button.save-state:hover {
   text-decoration: underline;
 }
 @media (max-width: 720px) {
+  .made-for .segments {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .made-for .segments label {
+    height: 34px;
+  }
   .templates,
   .templates.icon,
   .templates.place {

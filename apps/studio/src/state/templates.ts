@@ -15,6 +15,7 @@ import {
 } from '@truestroke/core';
 import { useApp } from './app';
 import { assetBlob, clearAssets, putAsset } from './assets';
+import { paperBehind } from './colour';
 import type { ProjectRow } from './db';
 import { db, storageMessage, unpack } from './db';
 import { change, currentDoc, openDocument, select, useEditor } from './editor';
@@ -72,8 +73,8 @@ export async function openTemplate(id: TemplateId, size: PageSize, palette: Pale
     useEditor.setState({ tool: 'select' });
     useApp.getState().set({ screen: 'editor', dialog: null });
     if (art) {
-      putArtwork(art);
-      change('Name', (d) => ({ ...d, name: `${art.name}, ${size.name.toLowerCase()}` }), null);
+      await putArtwork(art);
+      change('Name', (d) => ({ ...d, name: `${art.name}, ${size.name}` }), null);
     }
   } catch (e) {
     say(e instanceof Error ? e.message : 'The template could not be opened.', 'error');
@@ -110,19 +111,18 @@ function addAbove(label: string, name: string, make: (d: TrueStrokeDocument, box
   select(objects.map((o) => o.id));
 }
 
-export function putArtwork(art: Carried, at = 0): void {
+export async function putArtwork(art: Carried, at = 0): Promise<void> {
+  // A drawing without colour gets white paper behind it.
+  const paper = currentDoc()?.guide && !art.objects.some((o) => o.fill || o.picture || o.kind === 'shape') ? await paperBehind(art.objects, art.page) : [];
   // Pictures get names of their own here, so nothing is shared between two projects.
   const names = new Map([...art.assets].map(([id, b]) => [id, putAsset(b)]));
   addAbove(
     'Put in a drawing',
     art.name,
     (d, box) =>
-      placeInto(
-        art.objects.filter((o) => !o.picture || names.has(o.picture.asset)),
-        box,
-        art.page,
-        d,
-      ).map((o) => (o.picture ? { ...o, picture: { ...o.picture, asset: names.get(o.picture.asset)! } } : o)),
+      placeInto([...paper, ...art.objects.filter((o) => !o.picture || names.has(o.picture.asset))], box, art.page, d).map((o) =>
+        o.picture ? { ...o, picture: { ...o.picture, asset: names.get(o.picture.asset)! } } : o,
+      ),
     at,
   );
 }
@@ -136,7 +136,7 @@ export async function placeProject(row: ProjectRow, at = 0): Promise<void> {
       say(`${row.name} has no lines or colours yet. Open it and trace the drawing first.`);
       return;
     }
-    putArtwork(art, at);
+    await putArtwork(art, at);
     useApp.getState().set({ dialog: null });
   } catch (e) {
     say(storageMessage(e), 'error');

@@ -225,7 +225,7 @@ it('carries the open drawing into a template', async () => {
   });
   fireEvent.click(await screen.findByRole('radio', { name: 'Logo' }));
   await press(/^Club badge/);
-  await waitFor(() => expect(currentDoc()!.name).toBe('Rocket, logo'));
+  await waitFor(() => expect(currentDoc()!.name).toBe('Rocket, Logo'));
   expect(layers().map((l) => l.name)).toEqual(['Background', 'Rocket', 'Words']);
   // The drawing it came from was kept.
   expect((await db.projects.toArray()).map((p) => p.name)).toContain('Rocket');

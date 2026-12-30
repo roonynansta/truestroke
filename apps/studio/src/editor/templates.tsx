@@ -25,9 +25,12 @@ function preview(id: TemplateId, size: PageSize, palette: Palette | undefined, w
     have = pictures.get(key);
   if (have) return Promise.resolve(have);
   const p = queue.then(async () => {
+    // Lets the dialog answer to a tap between two pictures.
+    await new Promise((r) => setTimeout(r));
     if (!wanted()) return null;
     const c = await renderDocument(fromTemplate({ id, size, ...(palette ? { palette } : {}) }, await templateFonts(id)), {
       maxSide: size.width === size.height ? 260 : 400,
+      quick: true,
     });
     pictures.set(key, c);
     return c;
@@ -66,12 +69,14 @@ export function TemplateDialog() {
   const list = TEMPLATES.filter((t) => t.kind === size.kind);
   return (
     <Dialog title={art ? 'Put your drawing in a template' : 'Start from a template'} onClose={close} width={860}>
-      <Segments
-        label="Made for"
-        value={size.id}
-        onChange={(id) => setSize(PAGE_SIZES.find((s) => s.id === id)!)}
-        options={PAGE_SIZES.map((s) => ({ value: s.id, label: s.name }))}
-      />
+      <div className="made-for">
+        <Segments
+          label="Made for"
+          value={size.id}
+          onChange={(id) => setSize(PAGE_SIZES.find((s) => s.id === id)!)}
+          options={PAGE_SIZES.map((s) => ({ value: s.id, label: s.name }))}
+        />
+      </div>
       <div className="sets" role="radiogroup" aria-label="Colours">
         <label>
           <input type="radio" name="palette" checked={!palette} onChange={() => setPalette(undefined)} />
@@ -189,8 +194,8 @@ export function PageSections() {
     const timer = setTimeout(async () => {
       try {
         const ground = doc.background === 'transparent' ? null : doc.background,
-          c = await renderDocument(doc, { maxSide: 480, background: ground }),
-          bare = (await renderDocument(without(doc), { maxSide: 200, background: ground ?? '#ffffff' })).getContext('2d')!,
+          c = await renderDocument(doc, { maxSide: 480, background: ground, quick: true }),
+          bare = (await renderDocument(without(doc), { maxSide: 200, background: ground ?? '#ffffff', quick: true })).getContext('2d')!,
           k = bare.canvas.width / doc.width;
         if (!on) return;
         setShot(c);

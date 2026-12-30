@@ -176,7 +176,7 @@ for (const [n, viewport] of [
         ['Brushed metal', 482, 700],
         ['Brushed metal', 575, 700],
         ['Brushed metal', 662, 700],
-        ['Watercolour', 470, 240],
+        ['Water paint', 470, 240],
       ] as const) {
         await pick(page, m);
         await tap(page, x, y);
@@ -213,6 +213,7 @@ for (const [n, viewport] of [
         await tap(page, x, y);
       }
       await button(page, 'Fill every empty area').click();
+      await expect(page.getByText(/Coloured \d+ areas/)).toBeVisible();
       await button(page, 'More').click();
       await page.getByRole('menuitem', { name: /Put it in a template/ }).click();
       await shot('1-choose');
