@@ -3,9 +3,10 @@ import { noProgress } from '../types';
 import type { VectorObject } from '../vector/object';
 import type { GapCandidate, RawStroke } from './gaps';
 import { joinGaps } from './gaps';
+import { closestOn, joinThrough, tidyEnds } from './ends';
 import { flatLength } from './polyline';
-import type { RefineMetrics, RefineParams } from './refine';
-import { combineMetrics, refineLine } from './refine';
+import type { RefineMetrics, RefineParams, SmoothLine } from './refine';
+import { combineMetrics, fitLine, pullEnd, refineLine, smoothLine } from './refine';
 
 export interface Refinement {
   objects: VectorObject[];
@@ -21,6 +22,11 @@ export function refineObject(o: VectorObject, p: RefineParams, unit: number): { 
     weight: flatLength(r.points, r.closed),
   }));
   return { object: { ...o, paths: parts.map((q) => q.path), edited: false }, metrics: combineMetrics(parts) };
+}
+
+function fitted(o: VectorObject, l: SmoothLine, p: RefineParams, unit: number): { object: VectorObject; metrics: RefineMetrics } {
+  const { path, metrics } = fitLine(l, p, unit);
+  return { object: { ...o, paths: [path], edited: false }, metrics };
 }
 
 /**
@@ -47,11 +53,33 @@ export function refineDrawing(
   const raw: RawStroke[] = lines.map((o) => ({ id: o.id, ...o.raw![0]! }));
   const joined = p.gaps ? joinGaps(raw, gaps, p.maxGap, p.gapSensitivity) : { strokes: raw.map((r) => ({ ...r, sources: [r.id] })), joined: 0 };
   const style = new Map((previous ?? []).flatMap((o) => (o.sources ?? []).map((id) => [id, o] as const)));
+  // Lines are corrected first and fitted later, because an end has to land on its neighbour as that one ends up.
+  const tidy = p.tidyEnds && p.strength > 0 ? tidyEnds(joinThrough(joined.strokes, (a, b) => ({ ...a, sources: [...a.sources, ...b.sources] })), { reach: 34 * unit, tail: 75 * unit }) : null;
+  const strokes = tidy?.lines ?? joined.strokes;
+  const smooth: SmoothLine[] = tidy ? strokes.map((s) => smoothLine(s, p, unit)) : [];
+  if (tidy) {
+    const flat = (l: SmoothLine) => {
+      const out: number[] = [];
+      for (let i = 0; i < l.after.n; i++) out.push(l.after.x[i]!, l.after.y[i]!, 0);
+      return { points: out, closed: l.after.closed };
+    };
+    // Twice, since the line an end rests on may itself have been moved by its own ends.
+    for (let round = 0; round < 2; round++)
+      tidy.rests.forEach((r, i) =>
+        r.forEach((rest, end) => {
+          const l = smooth[i]!;
+          if (!rest || l.after.closed) return;
+          const k = end ? l.after.n - 1 : 0,
+            q = closestOn(flat(smooth[rest.on]!), l.after.x[k]!, l.after.y[k]!);
+          if (q.d > 0.05 && q.d < 30 * unit) pullEnd(l, end as 0 | 1, q.x, q.y, 40 * unit);
+        }),
+      );
+  }
   const objects: VectorObject[] = [];
   const metrics: { metrics: RefineMetrics; weight: number }[] = [];
   const all = [
-    ...others.map((o) => ({ base: o, raw: o.raw ?? [], sources: [o.id] })),
-    ...joined.strokes.map((s) => ({ base: byId.get(s.id)!, raw: [{ points: s.points, closed: s.closed }], sources: s.sources })),
+    ...others.map((o) => ({ base: o, raw: o.raw ?? [], sources: [o.id], line: undefined as SmoothLine | undefined })),
+    ...strokes.map((s, i) => ({ base: byId.get(s.id)!, raw: [{ points: s.points, closed: s.closed }], sources: s.sources, line: smooth[i] })),
   ];
   all.forEach((item, i) => {
     const look = style.get(item.sources[0]!) ?? item.base;
@@ -65,7 +93,7 @@ export function refineDrawing(
       visible: look.visible,
       locked: false,
     };
-    const r = refineObject(source, p, unit);
+    const r = item.line ? fitted(source, item.line, p, unit) : refineObject(source, p, unit);
     objects.push(r.object);
     if (r.metrics) metrics.push({ metrics: r.metrics, weight: item.raw.reduce((s, q) => s + flatLength(q.points, q.closed), 0) });
     if (i % 50 === 0) progress('Refining strokes', i / all.length);
