@@ -15,6 +15,7 @@ import { groupLoops, traceContours } from './contours';
 import type { LineEvidence } from './evidence';
 import { lineEvidence } from './evidence';
 import type { InkThresholds } from './mask';
+import type { Company } from './mask';
 import { components, dilate, distanceTransform, fillPinholes, hysteresis, removeSpecks } from './mask';
 import type { PrintedLines } from './rules';
 import { beyondRules, findPrintedLines, removePrintedLines, RULE_STEP } from './rules';
@@ -222,8 +223,10 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
   if (off?.includes(1)) clearRim(mask, off, w, h, Math.round(8 * unit));
   progress('Removing specks', 0.3);
   const minArea = Math.round(lerp(2, 130, Math.pow(p.specks / 100, 2)) * unit * unit) + 2;
-  const specksRemoved = removeSpecks(mask, soft, minArea, Math.min(high, low * 1.5));
-  fillPinholes(mask, w, h, Math.round((3 + (p.blend / 100) * 22) * unit * unit));
+  const minLength = lerp(2, 60, Math.pow(p.minLength / 100, 1.5)) * unit,
+    company: Company = { unit, short: minLength * 1.4, marks: [] },
+    specksRemoved = removeSpecks(mask, soft, minArea, Math.min(high, low * 1.5), p.strategy === 'outline' ? undefined : company);
+  fillPinholes(mask, w, h, Math.round((3 + (p.blend / 100) * 22) * unit * unit), soft);
 
   const stats: ExtractStats = {
     strokes: 0,
@@ -261,10 +264,34 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
     progress('Thinning to centre lines', 0.5);
     const skeleton = skeletonize(mask, w, h);
     progress('Tracing strokes', 0.7);
-    const minLength = lerp(2, 60, Math.pow(p.minLength / 100, 1.5)) * unit;
-    const traced = traceSkeleton(skeleton, dt, ink, { spur: lerp(0.2, 2.2, p.spurs / 100), joinCrossings: p.joinCrossings, minLength });
+    const traced = traceSkeleton(skeleton, dt, ink, { spur: lerp(0.2, 2.2, p.spurs / 100), joinCrossings: p.joinCrossings, minLength: minLength * 0.4 });
     Object.assign(stats, traced.stats);
-    const lines = traced.paths
+    const dots = company.marks.map((m): RawPath => {
+      const l = Math.max(0.2, (m.length - m.width) / 2);
+      return { closed: false, points: [m.x - m.dx * l, m.y - m.dy * l, m.width, m.x + m.dx * l, m.y + m.dy * l, m.width] };
+    });
+    // A short mark stays when it is as dark as the drawing's own lines and stands by one: the dot of an i, not a crumb.
+    const span = (r: RawPath) => {
+      let l = r.points[2]!;
+      for (let i = 3; i < r.points.length; i += 3) l += Math.hypot(r.points[i]! - r.points[i - 3]!, r.points[i + 1]! - r.points[i - 2]!);
+      return l;
+    };
+    const long = traced.paths.filter((r) => span(r) >= minLength),
+      cell = 14 * unit,
+      spots = new Set(
+        long.flatMap((r) =>
+          Array.from({ length: Math.ceil(r.points.length / 9) }, (_, i) => `${Math.floor(r.points[i * 9]! / cell)} ${Math.floor(r.points[i * 9 + 1]! / cell)}`),
+        ),
+      ),
+      beside = (r: RawPath) => {
+        const x = Math.floor(r.points[0]! / cell),
+          y = Math.floor(r.points[1]! / cell);
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (spots.has(`${x + i} ${y + j}`)) return true;
+        return false;
+      },
+      pen = median(long.map((r) => lineTone(r.points, ink))),
+      short = traced.paths.filter((r) => span(r) < minLength && lineTone(r.points, ink) >= pen * 0.75 && beside(r));
+    const lines = [...long, ...short, ...dots]
       .filter((r) => !isBlockEdge(r, soft, channels, high))
       .filter((r) => !printed || !touched || !isPrintResidue(r, touched, soft, channels, printed, unit, high))
       .filter((r) => !rules || !isRulePiece(r, rules, unit))
@@ -289,7 +316,18 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
       );
     });
     progress('Checking gaps', 0.95);
-    gaps = findGaps(lines, ink, 60 * unit);
+    // The breaks in a dotted or dashed line are meant to be there.
+    const dashed = new Set(
+      company.row
+        ? lines
+            .filter((r) => {
+              const i = Math.floor(r.points.length / 6) * 3;
+              return isNear(company.row!, w, h, r.points[i]!, r.points[i + 1]!);
+            })
+            .map((r) => r.id)
+        : [],
+    );
+    gaps = findGaps(lines, ink, 60 * unit).filter((g) => !dashed.has(g.a) || !dashed.has(g.b));
     const widths = lines.map((l) => median(l.points.filter((_, i) => i % 3 === 2)));
     stats.medianWidth = round2(median(widths));
   }
@@ -423,6 +461,17 @@ function isRulePiece(r: RawPath, { ink, near, usual }: RuleMap, unit: number): b
 }
 
 /** Typical darkness along a traced line. */
+/** Is any pixel around a spot set? */
+function isNear(mask: Uint8Array, w: number, h: number, x: number, y: number): boolean {
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const px = Math.floor(x) + i,
+        py = Math.floor(y) + j;
+      if (px >= 0 && py >= 0 && px < w && py < h && mask[py * w + px]) return true;
+    }
+  return false;
+}
+
 function lineTone(points: number[], ink: Gray): number {
   const v: number[] = [];
   for (let i = 0; i < points.length; i += 9) v.push(sample(ink.data, ink.width, ink.height, points[i]!, points[i + 1]!));

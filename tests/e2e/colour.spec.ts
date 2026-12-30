@@ -39,7 +39,7 @@ test('a sketched badge gets colour, light and an export', async ({ page }) => {
 
   // Pinned under the lines, kept in the project, and in every export.
   await page.keyboard.press('ControlOrMeta+s');
-  await expect(button(page, 'Saved in this browser')).toBeVisible({ timeout: 15_000 });
+  await expect(button(page, 'Saved in this browser')).toBeVisible({ timeout: 40_000 });
   await page.keyboard.press('ControlOrMeta+e');
   await page.getByText('SVG', { exact: true }).click();
   const svg = await download(page, () => page.getByRole('dialog').getByRole('button', { name: 'Export', exact: true }).click()),

@@ -202,12 +202,33 @@ function refineWidths(s: Samples, p: RefineParams, unit: number): Float64Array {
   return smooth.map((w) => Math.max(0.3, lerp(w, mid, even) * p.widthScale));
 }
 
+/**
+ * The most a line may be smoothed before its own form goes: a fifth of its height for handwriting, which turns back and
+ * forth all the time, and no limit for a line that simply goes somewhere.
+ */
+function formSize(s: Samples): number {
+  let x0 = Infinity,
+    x1 = -Infinity,
+    y0 = Infinity,
+    y1 = -Infinity;
+  for (let i = 0; i < s.n; i++) {
+    x0 = Math.min(x0, s.x[i]!);
+    x1 = Math.max(x1, s.x[i]!);
+    y0 = Math.min(y0, s.y[i]!);
+    y1 = Math.max(y1, s.y[i]!);
+  }
+  const across = Math.max(1, Math.hypot(x1 - x0, y1 - y0)),
+    winding = (s.n * s.step) / across;
+  return winding < 1.15 ? Infinity : (Math.min(x1 - x0, y1 - y0) * 0.22) / smoothstep(1.15, 1.6, winding);
+}
+
 function correct(s: Samples, corners: number[], p: RefineParams, unit: number): { x: Float64Array; y: Float64Array } {
   const { n, closed, step } = s;
   const strength = p.strength / 100,
     detail = p.detail / 100;
   // Smoothing radius along the line. Hand tremor repeats every 10 to 60 px on a 1500 px drawing.
-  const radius = (lerp(1.5, 30, Math.pow(strength, 1.2)) * lerp(0.7, 1.5, p.smoothness / 100) * unit) / step;
+  const full = (lerp(1.5, 30, Math.pow(strength, 1.2)) * lerp(0.7, 1.5, p.smoothness / 100) * unit) / step,
+    radius = Math.min(full, Math.max(1.5, formSize(s) / step));
   const outX = s.x.slice(),
     outY = s.y.slice();
   const pieces: [number, number][] = [];

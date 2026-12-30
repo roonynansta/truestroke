@@ -1,5 +1,5 @@
 import type { Gray, Point } from '../types';
-import { median } from '../math';
+import { lerp, median } from '../math';
 
 /** One traced line: flat [x, y, width, x, y, width, ...] in pixel centres. */
 export interface RawPath {
@@ -51,6 +51,9 @@ export function traceSkeleton(skel: Uint8Array, dt: Float32Array, ink: Gray, opt
     return m;
   });
 
+  // Width of this drawing's usual line.
+  const usual = median(edges.filter((e) => e.px.length > 12).map((e) => width(e.px[e.px.length >> 1]!)));
+
   // 1. Prune spurs, shortest first, so the longer arm of a tip survives.
   let prunedSpurs = 0;
   const free = (n: number) => live(n).length === 1 && !nodes[n]!.junction;
@@ -65,7 +68,13 @@ export function traceSkeleton(skel: Uint8Array, dt: Float32Array, ink: Gray, opt
     if (tipA === tipB) continue;
     const joint = tipA ? e.b : e.a;
     if (live(joint).length < 3) continue;
-    if (pathLength(e.px, w) < nodeWidth[joint]! * opt.spur + 1.5) {
+    const long = pathLength(e.px, w);
+    if (long < nodeWidth[joint]! * opt.spur + 1.5) {
+      // The outer half tells an arrow's barb or a letter's arm, as wide as a pen, from the sharp creases thinning makes.
+      const half = tipA ? e.px.slice(0, Math.ceil(e.px.length / 2)) : e.px.slice(e.px.length >> 1),
+        own = half.reduce((s, q) => s + width(q), 0) / Math.max(1, half.length);
+      if (own >= usual * lerp(0.55, 0.95, opt.spur / 2.2) && long > nodeWidth[joint]! * 0.5 + own * lerp(0.3, 1.2, opt.spur / 2.2)) continue;
+
       e.alive = false;
       prunedSpurs++;
     }

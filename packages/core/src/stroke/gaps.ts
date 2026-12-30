@@ -30,6 +30,8 @@ interface End {
   dx: number;
   dy: number;
   w: number;
+  /** Length of the line it ends. */
+  long: number;
 }
 
 function endOf(s: RawStroke, end: 0 | 1): End {
@@ -48,7 +50,9 @@ function endOf(s: RawStroke, end: 0 | 1): End {
   const dx = p[tip]! - p[at(k)]!,
     dy = p[tip + 1]! - p[at(k) + 1]!,
     len = Math.hypot(dx, dy) || 1;
-  return { id: s.id, end, x: p[tip]!, y: p[tip + 1]!, dx: dx / len, dy: dy / len, w };
+  let long = 0;
+  for (let i = 3; i < p.length; i += 3) long += Math.hypot(p[i]! - p[i - 3]!, p[i + 1]! - p[i - 2]!);
+  return { id: s.id, end, long, x: p[tip]!, y: p[tip + 1]!, dx: dx / len, dy: dy / len, w };
 }
 
 /** Lists every plausible break up to `reach` pixels, with evidence from the prepared scan. */
@@ -93,6 +97,9 @@ export function findGaps(strokes: RawStroke[], ink: Gray, reach: number): GapCan
             );
             if (v < low) low = v;
           }
+          const evidence = smoothstep(6, 45, low);
+          // Across blank paper only lines much longer than the break belong together; a short mark is a mark of its own.
+          if (evidence < 0.35 && d > Math.max(2 * Math.max(p.w, q.w), 0.22 * Math.min(p.long, q.long))) continue;
           out.push({
             a: p.id,
             aEnd: p.end,
@@ -101,7 +108,7 @@ export function findGaps(strokes: RawStroke[], ink: Gray, reach: number): GapCan
             distance: d,
             bend,
             widthMatch: Math.min(p.w, q.w) / Math.max(p.w, q.w, 0.1),
-            evidence: smoothstep(6, 45, low),
+            evidence,
           });
         }
   });

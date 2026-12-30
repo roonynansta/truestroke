@@ -217,7 +217,7 @@ describe('gap reconstruction', () => {
   it('faint ink across the break counts as evidence', () => {
     const ink = { ...blank, data: blank.data.slice() };
     for (let y = 98; y < 103; y++) for (let x = 140; x < 190; x++) ink.data[y * 400 + x] = 40;
-    const s = [line('a', 20, 100, 150, 100), line('b', 178, 100, 300, 100)];
+    const s = [line('a', 4, 100, 150, 100), line('b', 178, 100, 320, 100)];
     const bare = findGaps(s, blank, 60)[0]!,
       inked = findGaps(s, ink, 60)[0]!;
     expect(gapScore(inked, 40)).toBeGreaterThan(gapScore(bare, 40) + 0.2);
