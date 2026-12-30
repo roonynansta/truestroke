@@ -135,3 +135,20 @@ describe('refining small handwriting', () => {
     expect(up).toBeGreaterThan(3.4);
   });
 });
+
+describe('lines ruled by hand', () => {
+  const words = (y: number): Line[] =>
+    [120, 260, 400].flatMap((x): Line[] => [
+      [x, y, x, y + 20],
+      [x, y + 10, x + 14, y + 10],
+      [x + 14, y, x + 14, y + 20],
+    ]);
+  it('stay when a table is taken for ruled paper', () => {
+    // A form with six lines of its own, about evenly far apart, as a hand rules them.
+    const at = [60, 112, 171, 218, 279, 330];
+    const page = draw([...at.flatMap((y): Line[] => [[20, y, 620, y + 3]]), ...at.slice(0, 5).flatMap((y) => words(y + 18))]);
+    const { objects, stats } = extractDrawing(page, { ...DEFAULT_EXTRACT, printed: 'auto' });
+    expect(stats.printedLines).toBe(0);
+    expect(objects.flatMap((o) => o.raw ?? []).filter((r) => Math.abs(r.points[0]! - r.points[r.points.length - 3]!) > 400)).toHaveLength(6);
+  });
+});

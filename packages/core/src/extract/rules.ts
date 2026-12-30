@@ -187,6 +187,14 @@ function evenlySpaced(chains: Chain[], strips: number, unit: number, need: numbe
   }
 }
 
+/** How much the distance changes from one line to the next, as a share of it. Printing keeps its step; a hand does not. */
+function unevenness(family: Chain[], strips: number): number {
+  const at = family.map((c) => middle(c, strips)).sort((a, b) => a - b),
+    usual = spacing(family, strips);
+  const step = at.slice(1).map((q, i) => (q - at[i]!) / Math.max(1, Math.round((q - at[i]!) / usual)));
+  return median(step.slice(1).map((q, i) => Math.abs(q - step[i]!))) / usual;
+}
+
 /** The share of a track's length, inside the picture, along which there really is a line. */
 function presence(ink: Gray, at: Float32Array, unit: number, upright: boolean): number {
   const v = viewOf(ink.width, ink.height, upright),
@@ -260,6 +268,16 @@ export function findPrintedLines(ink: Gray, channels: InkChannels, unit: number,
   });
   const long = (k: number, share: number) => seen[k]!.chains.filter((c) => spanOf(c) >= seen[k]!.strips * share && c.strip.length >= spanOf(c) * 0.55);
   const families = [0, 1].map((k) => evenlySpaced(long(k, sure ? 0.55 : 0.4), seen[k]!.strips, unit, sure ? 5 : 3));
+  // A few lines ruled by hand, as in a table or a form, are part of the drawing. Printing gives itself away by its even
+  // step, by its number of lines, or by matching squares the other way.
+  if (sure)
+    for (const k of [0, 1]) {
+      const f = families[k]!,
+        other = families[1 - k]!;
+      if (!f.length || unevenness(f, seen[k]!.strips) <= (f.length < 10 ? 0.07 : 0.16)) continue;
+      const square = other.length >= 10 && Math.abs(spacing(f, seen[k]!.strips) / spacing(other, seen[1 - k]!.strips) - 1) < 0.25;
+      if (!square) families[k] = [];
+    }
   if (!families[0]!.length && !families[1]!.length) return null;
   // Squares are as wide as they are high, so one set of lines says what the other should be like, however much of it
   // the drawing hides.
