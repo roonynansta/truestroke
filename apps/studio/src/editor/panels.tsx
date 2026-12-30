@@ -847,7 +847,7 @@ function SelectionPanel() {
       )}
       {strokes.length > 0 && (
         <Section title="Make geometric" open={false}>
-          <p className="note">Replaces your line with a perfect form. TrueStroke never does this by itself.</p>
+          <p className="note">Replaces your line with a perfect form. Only clear circles are made round without asking, and Refine has a switch for that.</p>
           <div className="buttons">
             {(['line', 'arc', 'circle', 'ellipse', 'rectangle'] as const).map((s) => (
               <button key={s} className="btn" onClick={() => snap(s)}>
