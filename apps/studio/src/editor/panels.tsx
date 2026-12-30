@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
   Copy,
@@ -9,6 +8,7 @@ import {
   Lock,
   Maximize,
   Minus,
+  PaintBucket,
   Plus,
   RotateCcw,
   RotateCw,
@@ -44,6 +44,7 @@ import {
   selectable,
   selectAll,
   selectedObjects,
+  setTool,
   setTools,
   setView,
   useDoc,
@@ -66,15 +67,9 @@ import {
 import { addPoints, removePoints, toggleCorner } from '../canvas/controller';
 import { selectionBox } from '../canvas/render';
 import { IconButton, Section, Segments, Slider, Switch } from '../ui/kit';
-
-function Panel({ children, footer, name }: { children: ReactNode; footer?: ReactNode; name: string }) {
-  return (
-    <section className="panel" aria-label={name}>
-      <div className="panel-scroll">{children}</div>
-      {footer && <div className="panel-foot">{footer}</div>}
-    </section>
-  );
-}
+import { paintOf, setPaint } from '../state/colour';
+import { ColourPanel, LightSection, PaintControls } from './colour';
+import { ColorRow, Panel } from './parts';
 
 const TONE_PRESETS: { name: string; tone: ToneParams }[] = [
   { name: 'Automatic', tone: DEFAULT_TONE },
@@ -538,9 +533,20 @@ export function RefinePanel() {
     <Panel
       name="Refine"
       footer={
-        <button className="btn primary wide" onClick={() => void goTo('draw')}>
-          Draw on it
-        </button>
+        <>
+          <button className="btn primary wide" onClick={() => void goTo('draw')}>
+            Draw on it
+          </button>
+          <button
+            className="btn wide"
+            onClick={() => {
+              void goTo('draw').then(() => setTool('fill'));
+            }}
+          >
+            <PaintBucket size={14} />
+            Colour it
+          </button>
+        </>
       }
     >
       <Section title="Correction">
@@ -661,32 +667,6 @@ export function RefinePanel() {
   );
 }
 
-const INKS = ['#1c1b1a', '#5b5a57', '#ffffff', '#b5452c', '#d9902f', '#4c7a4a', '#1f86ad', '#3d4d8a', '#7a4a7d'];
-function ColorRow({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return (
-    <div className="color-row">
-      <span className="swatch" style={{ background: value }} data-tip="Any colour">
-        <input type="color" aria-label="Colour" value={value} onChange={(e) => onChange(e.target.value)} onBlur={endMerge} />
-      </span>
-      <div className="palette">
-        {INKS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            style={{ background: c }}
-            aria-label={`Colour ${c}`}
-            aria-pressed={c === value}
-            onClick={() => {
-              onChange(c);
-              endMerge();
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SelectionPanel() {
   const doc = useDoc(),
     selection = useEditor((s) => s.selection),
@@ -696,7 +676,9 @@ function SelectionPanel() {
     [own, setOwn] = useState<RefineParams>(() => doc.scan?.refine ?? refineDefaultsFor(doc.width, doc.height));
   const first = chosen[0];
   if (!first || !selection.size) return null;
-  const strokes = chosen.filter((o) => o.kind === 'stroke');
+  const strokes = chosen.filter((o) => o.kind === 'stroke'),
+    filled = chosen.filter((o) => o.fill),
+    onlyFilled = filled.length === chosen.length;
   const flip = (sx: number, sy: number) => {
     const b = selectionBox();
     if (b) editSelected('Flip', (o) => ({ ...transformObject(o, scaling(sx, sy, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), false), edited: true }));
@@ -710,11 +692,16 @@ function SelectionPanel() {
           chosen.length > 1
             ? `${chosen.length} ${strokes.length ? 'strokes' : 'shapes'} selected`
             : first.kind === 'shape'
-              ? 'Selected shape'
+              ? first.fill
+                ? 'Coloured area'
+                : 'Selected shape'
               : 'Selected stroke'
         }
       >
-        <ColorRow value={first.color} onChange={(color) => editSelected('Colour', (o) => ({ ...o, color }), 'color')} />
+        {!onlyFilled && (
+          // Coloured areas keep their own paint when lines are recoloured along with them.
+          <ColorRow value={chosen.find((o) => !o.fill)!.color} onChange={(color) => editSelected('Colour', (o) => (o.fill ? o : { ...o, color }), 'color')} />
+        )}
         {strokes.length > 0 && (
           <Slider
             label="Thickness, px"
@@ -780,6 +767,12 @@ function SelectionPanel() {
           <p className="note">Double-click the line to add a point there. Drag a round handle to bend the curve; hold Alt to move one side only.</p>
         </Section>
       )}
+      {onlyFilled && (
+        <>
+          <PaintControls paint={paintOf(first)!} set={setPaint} />
+          <LightSection />
+        </>
+      )}
       <Section title="Refine selection" open={false}>
         <RefineSliders p={own} set={(q) => setOwn({ ...own, ...q })} />
         <button className="btn" onClick={() => refineSelection(own)}>
@@ -809,9 +802,10 @@ function SelectSection() {
   const doc = useDoc(),
     selection = useEditor((s) => s.selection);
   const all = selectable(doc),
+    lines = all.filter((o) => !o.fill),
     colors = new Map<string, number>();
   if (!all.length) return null;
-  for (const o of all) colors.set(o.color, (colors.get(o.color) ?? 0) + 1);
+  for (const o of lines) colors.set(o.color, (colors.get(o.color) ?? 0) + 1);
   const list = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8);
   return (
     <Section title="Select">
@@ -844,6 +838,7 @@ export function DrawPanel() {
     { tool, tools, view, selection } = useEditor();
   const sized = tool in SIZED ? (tool as keyof typeof SIZED) : null;
   const key = tool === 'pencil' || tool === 'brush' || tool === 'eraser' ? tool : 'pen';
+  if (tool === 'fill') return <ColourPanel />;
   return (
     <Panel name="Draw">
       {selection.size > 0 && <SelectionPanel key={[...selection].slice(0, 3).join()} />}

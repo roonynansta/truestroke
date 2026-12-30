@@ -4,8 +4,9 @@ import type { ScanGeometry, ToneParams } from '../image/prepare';
 import type { GapCandidate } from '../stroke/gaps';
 import type { RefineMetrics, RefineParams } from '../stroke/refine';
 import type { VectorObject } from '../vector/object';
+import type { LightState } from '../fill/style';
 
-export type LayerRole = 'original' | 'prepared' | 'extracted' | 'refined' | 'edits';
+export type LayerRole = 'original' | 'prepared' | 'extracted' | 'refined' | 'edits' | 'colour';
 
 interface LayerBase {
   id: string;
@@ -68,6 +69,8 @@ export interface TrueStrokeDocument {
   layers: Layer[];
   activeLayer: string;
   scan: ScanState | null;
+  /** The lamp that shades coloured areas. Missing until something is coloured. */
+  light?: LightState;
 }
 
 export function vectorLayer(name: string, init: Partial<VectorLayer> = {}): VectorLayer {

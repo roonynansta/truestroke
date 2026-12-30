@@ -3,6 +3,7 @@ import { createId, round2 } from '../math';
 import type { RawPath } from '../extract/trace';
 import type { Path, PathNode } from '../stroke/bezier';
 import { flattenPath, pathBounds } from '../stroke/bezier';
+import type { FillStyle } from '../fill/style';
 
 /**
  * One piece of artwork.
@@ -24,7 +25,9 @@ export interface VectorObject {
   sources?: string[];
   /** True once the artist changed the geometry by hand; global refinement then leaves it alone. */
   edited?: boolean;
-  origin: 'scan' | 'pencil' | 'pen' | 'brush' | 'path' | 'shape';
+  origin: 'scan' | 'pencil' | 'pen' | 'brush' | 'path' | 'shape' | 'fill';
+  /** Areas filled with the bucket: what they are made of. `color` is the first colour. */
+  fill?: FillStyle;
   /** Raster layers only: paints out instead of painting in. */
   erase?: boolean;
 }

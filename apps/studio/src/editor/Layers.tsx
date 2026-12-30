@@ -21,10 +21,10 @@ const Thumb = memo(function Thumb({ layer, width, height, ground }: { layer: Lay
         c.canvas.width = Math.max(1, width * k);
         c.canvas.height = Math.max(1, height * k);
         c.scale(k, k);
-        drawLayer(c, { ...layer, opacity: 1 }, { width, height });
+        drawLayer(c, { ...layer, opacity: 1 }, { width, height }, null, undefined, { small: true });
         // Thin lines all but vanish at this size. Laying the picture over itself brings them back.
         c.resetTransform();
-        if (layer.type === 'vector') for (let i = 0; i < 2; i++) c.drawImage(c.canvas, 0, 0);
+        if (layer.type === 'vector' && layer.role !== 'colour') for (let i = 0; i < 2; i++) c.drawImage(c.canvas, 0, 0);
       }, 250);
     };
     draw();

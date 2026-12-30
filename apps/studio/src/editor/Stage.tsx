@@ -10,10 +10,11 @@ import { CanvasController, surface } from '../canvas/controller';
 import { MOVED_SCALE } from '../canvas/render';
 import { toCanvas, toScreen, useViewport } from '../canvas/viewport';
 import { IconButton, Segments } from '../ui/kit';
+import { Lamp } from './colour';
 
 export function Stage() {
   const host = useRef<HTMLCanvasElement>(null);
-  const { stage, view, busy, preview } = useEditor();
+  const { stage, view, busy, preview, tool } = useEditor();
   const doc = useDoc();
   useEffect(() => {
     const c = new CanvasController(host.current!);
@@ -28,6 +29,7 @@ export function Stage() {
     <main className="stage" id="stage">
       <canvas ref={host} tabIndex={0} role="img" aria-label={label} data-testid="canvas" />
       {stage === 'scan' && doc.scan && view.scanView === 'photo' && <Corners />}
+      {stage === 'draw' && tool === 'fill' && view.compare === 'off' && <Lamp />}
       {view.compare !== 'off' && doc.scan && stage !== 'scan' && <Compare />}
       {!busy && stage === 'scan' && doc.scan && view.scanView === 'page' && !preview && (
         <div className="busy" role="status">

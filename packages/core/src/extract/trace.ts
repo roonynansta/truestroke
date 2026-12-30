@@ -35,7 +35,7 @@ export function traceSkeleton(skel: Uint8Array, dt: Float32Array, ink: Gray, opt
   const { width: w, height: h } = ink;
   const { nodeOf, nodes } = findNodes(skel, w);
   const edges = traceEdges(skel, w, nodeOf, nodes);
-  const loops = traceLoops(skel, w, nodeOf, edges);
+  const loops = traceRest(skel, w, nodeOf, nodes, edges);
   const width = (i: number) => Math.max(0.8, dt[i]! * 2 - 1);
   const pos = (i: number): Point => ({ x: i % w, y: (i / w) | 0 });
 
@@ -332,23 +332,42 @@ function traceEdges(s: Uint8Array, w: number, nodeOf: Int32Array, nodes: { px: n
   });
 }
 
-function traceLoops(s: Uint8Array, w: number, nodeOf: Int32Array, edges: Edge[]): number[][] {
+/**
+ * What the walks between joints did not reach: loops without any joint, and lines where a walk ran into a dead corner.
+ * Only a line whose two ends touch is a loop; the others go back to the joints they start from.
+ */
+function traceRest(s: Uint8Array, w: number, nodeOf: Int32Array, nodes: { px: number[]; junction: boolean }[], edges: Edge[]): number[][] {
   const used = new Uint8Array(s.length);
   for (const e of edges) for (const p of e.px) used[p] = 1;
   const off = [-w, 1, w, -1, -w + 1, w + 1, w - 1, -w - 1];
   const loops: number[][] = [];
-  for (let i = 0; i < s.length; i++) {
-    if (!s[i] || used[i] || nodeOf[i]! >= 0) continue;
-    const px = [i];
-    used[i] = 1;
-    for (let cur = i; ;) {
+  const follow = (from: number): number[] => {
+    const px: number[] = [];
+    for (let cur = from; ;) {
       const hop = off.find((o) => s[cur + o] && !used[cur + o] && nodeOf[cur + o]! < 0);
-      if (hop === undefined) break;
+      if (hop === undefined) return px;
       cur += hop;
       used[cur] = 1;
       px.push(cur);
     }
-    if (px.length > 5) loops.push(px);
+  };
+  const joint = (p: number, not = -1) => off.map((o) => nodeOf[p + o]!).find((n) => n >= 0 && n !== not) ?? -1;
+  for (let i = 0; i < s.length; i++) {
+    if (!s[i] || used[i] || nodeOf[i]! >= 0) continue;
+    used[i] = 1;
+    const on = follow(i),
+      px = [...follow(i).reverse(), i, ...on];
+    if (px.length <= 5) continue;
+    const first = px[0]!,
+      last = px[px.length - 1]!,
+      from = joint(first),
+      to = joint(last);
+    if (from < 0 && to < 0 && off.some((o) => first + o === last)) {
+      loops.push(px);
+      continue;
+    }
+    const end = (p: number, n: number) => (n >= 0 ? n : nodes.push({ px: [p], junction: false }) - 1);
+    edges.push({ a: end(first, from), b: end(last, to), px, alive: true });
   }
   return loops;
 }

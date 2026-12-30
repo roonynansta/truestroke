@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Layer } from '@truestroke/core';
+import type { Layer, Rect } from '@truestroke/core';
 import { exportPdf, exportSvg, objectBounds, unionBounds } from '@truestroke/core';
 import { FILE_EXTENSION } from '@truestroke/project-format';
 import { useApp } from '../state/app';
 import { selectedObjects, useDoc, useEditor } from '../state/editor';
 import { newProject, packCurrent, toBlob } from '../state/projects';
 import { renderDocument } from '../canvas/compose';
+import type { Painted } from '../canvas/paints';
+import { paintAll } from '../canvas/paints';
 import { Dialog, keyText, Segments, Slider, Switch } from '../ui/kit';
 import { saveFile } from '../platform/save';
 import { SHORTCUTS } from './shortcuts';
@@ -110,6 +112,16 @@ const FORMATS: { value: Format; label: string; about: string }[] = [
 ];
 const MAX_SIDE = 12000;
 
+/** A coloured area's picture on a canvas, ready to be written into a file. */
+function flat(p: Painted): HTMLCanvasElement {
+  const image = p.image as ImageBitmap,
+    c = document.createElement('canvas');
+  c.width = image.width;
+  c.height = image.height;
+  c.getContext('2d')!.drawImage(image, 0, 0);
+  return c;
+}
+
 export function ExportDialog() {
   const doc = useDoc(),
     chosen = selectedObjects().length,
@@ -147,6 +159,9 @@ export function ExportDialog() {
     tooBig = !vector && format !== 'project' && Math.max(w, h) > MAX_SIDE;
   const background = format !== 'jpeg' && clear ? null : color;
 
+  const look = { light: doc.light ?? null, page: { width: doc.width, height: doc.height } },
+    // Enough for print, without files that no program likes to open.
+    detail = Math.min(2, Math.max(1, scale));
   const run = async () => {
     setBusy(true);
     try {
@@ -156,10 +171,12 @@ export function ExportDialog() {
         blob = await packCurrent();
         ext = FILE_EXTENSION.slice(1);
       } else if (format === 'svg') {
+        const fills = new Map<string, { url: string; box: Rect }>();
+        for (const [id, p] of await paintAll(layers, look, detail)) fills.set(id, { url: flat(p).toDataURL('image/jpeg', 0.92), box: p.box });
         const images = new Map<string, string>();
         if (pictures)
           for (const l of rasters) images.set(l.id, (await renderDocument(doc, { layers: [{ ...l, opacity: 1 }], background: null })).toDataURL('image/png'));
-        blob = new Blob([exportSvg(doc, layers, { background, variableWidth: widths, layered, region, scale, images })], { type: 'image/svg+xml' });
+        blob = new Blob([exportSvg(doc, layers, { background, variableWidth: widths, layered, region, scale, images, fills })], { type: 'image/svg+xml' });
       } else if (format === 'pdf') {
         const images = new Map<string, { jpeg: Uint8Array; width: number; height: number }>();
         if (pictures)
@@ -167,7 +184,12 @@ export function ExportDialog() {
             const c = await renderDocument(doc, { layers: [{ ...l, opacity: 1 }], background: '#ffffff' });
             images.set(l.id, { jpeg: new Uint8Array(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer()), width: c.width, height: c.height });
           }
-        blob = new Blob([exportPdf(layers, region, background, (region.width / 200) * 72 * scale, doc, images) as Uint8Array<ArrayBuffer>], {
+        const fills = new Map<string, { jpeg: Uint8Array; width: number; height: number; box: Rect }>();
+        for (const [id, p] of await paintAll(layers, look, detail)) {
+          const c = flat(p);
+          fills.set(id, { jpeg: new Uint8Array(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer()), width: c.width, height: c.height, box: p.box });
+        }
+        blob = new Blob([exportPdf(layers, region, background, (region.width / 200) * 72 * scale, doc, images, fills) as Uint8Array<ArrayBuffer>], {
           type: 'application/pdf',
         });
       } else {

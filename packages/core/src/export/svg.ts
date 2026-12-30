@@ -18,6 +18,8 @@ export interface SvgOptions {
   /** Data URLs for raster layers to embed. Layers that are missing here are left out. */
   images?: Map<string, string>;
   title?: string;
+  /** Painted areas by object id: a picture, cut out along the area's own curve. */
+  fills?: Map<string, { url: string; box: Rect }>;
 }
 
 const n = (v: number): string => String(Math.round(v * 100) / 100);
@@ -40,9 +42,15 @@ export function pathData(p: Path): string {
   return p.closed ? `${d}Z` : d;
 }
 
-export function objectToSvg(o: VectorObject, variableWidth: SvgOptions['variableWidth']): string {
+export function objectToSvg(o: VectorObject, variableWidth: SvgOptions['variableWidth'], fills?: SvgOptions['fills']): string {
   const alpha = o.opacity < 1 ? ` opacity="${n(o.opacity)}"` : '';
   const color = esc(o.color);
+  const paint = fills?.get(o.id);
+  if (paint) {
+    const id = `area-${esc(o.id)}`,
+      b = paint.box;
+    return `<clipPath id="${id}"><path d="${o.paths.map(pathData).join('')}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${id})"${alpha}><image href="${esc(paint.url)}" x="${n(b.x)}" y="${n(b.y)}" width="${n(b.width)}" height="${n(b.height)}" preserveAspectRatio="none"/></g>`;
+  }
   if (o.kind === 'shape') return `<path d="${o.paths.map(pathData).join('')}" fill="${color}" fill-rule="evenodd"${alpha}/>`;
   if (variableWidth === 'outline' && o.paths.some(hasVariableWidth)) {
     const d = o.paths
@@ -71,7 +79,7 @@ export function exportSvg(doc: TrueStrokeDocument, layers: Layer[], opt: SvgOpti
     if (l.type === 'vector')
       body = l.objects
         .filter((o) => o.visible)
-        .map((o) => objectToSvg(o, opt.variableWidth))
+        .map((o) => objectToSvg(o, opt.variableWidth, opt.fills))
         .join('\n');
     else {
       const url = opt.images?.get(l.id);

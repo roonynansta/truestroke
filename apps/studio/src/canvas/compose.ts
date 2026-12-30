@@ -1,6 +1,8 @@
 import type { Layer, Path, RasterLayer, Raster, Rect, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { averageWidth, fromHex, hasVariableWidth, paperOf, objectBounds as boundsOf, segmentCount, strokeOutline } from '@truestroke/core';
+import { averageWidth, fromHex, hasVariableWidth, isPainted, paperOf, objectBounds as boundsOf, segmentCount, strokeOutline } from '@truestroke/core';
 import { assetBitmap, loadBitmap } from '../state/assets';
+import type { Look, Painted } from './paints';
+import { paintAll, painted } from './paints';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -44,9 +46,17 @@ export function shapeOf(o: VectorObject): Shape {
   return s;
 }
 
-export function drawObject(ctx: Ctx, o: VectorObject, alpha = 1, color?: string): void {
+export function drawObject(ctx: Ctx, o: VectorObject, alpha = 1, color?: string, look?: Look): void {
   const s = shapeOf(o);
   ctx.globalAlpha = alpha * o.opacity;
+  const p = look && !color && isPainted(o, look.light) ? painted(o, look) : null;
+  if (p) {
+    ctx.save();
+    ctx.clip(s.path, 'evenodd');
+    ctx.drawImage(p.image, p.box.x, p.box.y, p.box.width, p.box.height);
+    ctx.restore();
+    return;
+  }
   if (s.fill) {
     ctx.fillStyle = color ?? o.color;
     ctx.fill(s.path, s.fill);
@@ -85,9 +95,10 @@ export function layerImage(l: RasterLayer, width: number, height: number, paper 
 export function drawLayer(
   ctx: Ctx,
   l: Layer,
-  d: { width: number; height: number; scan?: TrueStrokeDocument['scan'] },
+  d: { width: number; height: number; scan?: TrueStrokeDocument['scan']; light?: TrueStrokeDocument['light'] },
   live?: ReadonlyMap<string, VectorObject> | null,
   clip?: Rect,
+  more?: Pick<Look, 'images' | 'small'>,
 ): void {
   if (l.type === 'raster') {
     const img = layerImage(l, d.width, d.height, d.scan ? paperOf(d.scan) : undefined);
@@ -97,6 +108,7 @@ export function drawLayer(
     }
     return;
   }
+  const look: Look = { light: d.light ?? null, page: { width: d.width, height: d.height }, ...more };
   for (const o of l.objects) {
     if (!o.visible) continue;
     const q = live?.get(o.id) ?? o;
@@ -104,7 +116,7 @@ export function drawLayer(
       const b = boundsOf(q);
       if (b && (b.x > clip.x + clip.width || b.y > clip.y + clip.height || b.x + b.width < clip.x || b.y + b.height < clip.y)) continue;
     }
-    drawObject(ctx, q, l.opacity);
+    drawObject(ctx, q, l.opacity, undefined, look);
   }
 }
 export interface RenderOptions {
@@ -113,6 +125,8 @@ export interface RenderOptions {
   background?: string | null;
   layers?: Layer[];
   region?: Rect;
+  /** Coloured areas that are painted already. */
+  images?: Map<string, Painted>;
 }
 
 /** Draws the finished artwork to a new canvas, for export and thumbnails. */
@@ -133,9 +147,10 @@ export async function renderDocument(d: TrueStrokeDocument, o: RenderOptions = {
   if (!o.layers && d.scan && !d.scan.stats)
     layers = [{ id: 't', type: 'raster', name: '', visible: true, locked: true, opacity: 1, asset: d.scan.preparedAsset ?? d.scan.originalAsset, marks: [] }];
   await Promise.all(layers.map((l) => (l.type === 'raster' && l.asset ? loadBitmap(l.asset).catch(() => null) : null)));
+  const images = o.images ?? (await paintAll(layers, { light: d.light ?? null, page: d }, scale));
   ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(canvas.width / r.width, 0, 0, canvas.height / r.height, (-r.x * canvas.width) / r.width, (-r.y * canvas.height) / r.height);
-  for (const l of layers) drawLayer(ctx, l, d);
+  for (const l of layers) drawLayer(ctx, l, d, null, undefined, { images });
   return canvas;
 }
 

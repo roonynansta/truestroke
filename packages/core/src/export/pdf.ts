@@ -41,6 +41,8 @@ export function exportPdf(
   points: number,
   canvas: { width: number; height: number },
   images: Map<string, PdfImage> = new Map(),
+  /** Painted areas by object id, cut out along the area's own curve. */
+  fills: Map<string, PdfImage & { box: Rect }> = new Map(),
 ): Uint8Array {
   const k = points / region.width;
   const alphas: number[] = [];
@@ -64,7 +66,12 @@ export function exportPdf(
     for (const o of l.objects) {
       if (!o.visible) continue;
       c += gs(o.opacity * l.opacity);
-      if (o.kind === 'shape') c += `${rgb(o.color)} rg\n${o.paths.map(curves).join('')}f*\n`;
+      const paint = fills.get(o.id);
+      if (paint) {
+        used.push(paint);
+        const b = paint.box;
+        c += `q\n${o.paths.map(curves).join('')}W* n\n${n(b.width)} 0 0 ${n(-b.height)} ${n(b.x)} ${n(b.y + b.height)} cm\n/I${used.length - 1} Do\nQ\n`;
+      } else if (o.kind === 'shape') c += `${rgb(o.color)} rg\n${o.paths.map(curves).join('')}f*\n`;
       else if (o.paths.some(hasVariableWidth))
         c += `${rgb(o.color)} rg\n${o.paths
           .flatMap(strokeOutline)

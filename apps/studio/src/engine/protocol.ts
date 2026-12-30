@@ -3,9 +3,13 @@ import type {
   ExtractParams,
   Extraction,
   GapCandidate,
+  LightState,
+  LineEnd,
   PaperDetection,
   Raster,
+  Rect,
   Refinement,
+  Regions,
   RefineParams,
   ScanGeometry,
   ToneParams,
@@ -31,6 +35,13 @@ export interface Jobs {
     out: { prepared: EncodedImage; straight: EncodedImage; width: number; height: number };
   };
   extract: { in: { scan: Blob | Raster; params: ExtractParams; lightOnDark: boolean }; out: Extraction };
+  /** Cuts a line drawing into the areas the bucket fills. */
+  areas: { in: { ink: Uint8Array; width: number; height: number; ends: LineEnd[]; gap: number }; out: Regions };
+  /** One coloured area as a picture. `key` names its shape and paint, so that only the light is worked out again. */
+  paint: {
+    in: { key: string; object: VectorObject; light: LightState | null; page: { width: number; height: number }; k: number };
+    out: { bitmap: ImageBitmap; box: Rect };
+  };
   refine: { in: { extracted: VectorObject[]; gaps: GapCandidate[]; params: RefineParams; unit: number; previous: VectorObject[] | null }; out: Refinement };
 }
 

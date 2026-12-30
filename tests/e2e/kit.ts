@@ -79,3 +79,23 @@ export async function download(page: Page, act: () => Promise<unknown>) {
   const [d] = await Promise.all([page.waitForEvent('download'), act()]);
   return { name: d.suggestedFilename(), path: (await d.path())! };
 }
+
+/** Taps a spot given in thousandths of the drawing's own width and height. */
+export async function tap(page: Page, x: number, y: number) {
+  const b = (await page.getByTestId('canvas').boundingBox())!,
+    [w, h] = /(\d+) × (\d+) px/
+      .exec((await page.locator('.status').textContent())!)!
+      .slice(1)
+      .map(Number) as [number, number],
+    pad = b.width < 700 ? 16 : 36,
+    zoom = Math.min((b.width - pad * 2) / w, (b.height - pad * 2) / h);
+  await page.mouse.click(b.x + b.width / 2 + (x / 1000 - 0.5) * w * zoom, b.y + b.height / 2 + (y / 1000 - 0.5) * h * zoom);
+}
+export async function toColour(page: Page) {
+  await importPhoto(page, SAMPLE('game-badge'));
+  await trace(page);
+  await refine(page);
+  await button(page, 'Colour it').click();
+  await expect(page.getByRole('radiogroup', { name: 'Texture' })).toBeVisible({ timeout: 20_000 });
+}
+export const pick = (page: Page, name: string) => page.locator('.materials label', { hasText: name }).first().click();

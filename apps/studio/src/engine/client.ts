@@ -87,3 +87,5 @@ export class Engine {
 /** Main worker for full-size work, and a second one so previews never wait behind it. */
 export const engine = new Engine();
 export const previewEngine = new Engine();
+/** Colours areas, apart from the other two so that a tap never waits behind a scan. */
+export const paintEngine = new Engine();

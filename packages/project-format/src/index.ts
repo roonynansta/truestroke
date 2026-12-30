@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzip, zip } from 'fflate';
-import type { Layer, Path, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { assetsOf, compactObject, createId, DEFAULT_EXTRACT, DEFAULT_GEOMETRY, DEFAULT_REFINE, DEFAULT_TONE } from '@truestroke/core';
+import type { FillStyle, Layer, Path, TrueStrokeDocument, VectorObject } from '@truestroke/core';
+import { assetsOf, compactObject, createId, DEFAULT_EXTRACT, DEFAULT_GEOMETRY, DEFAULT_REFINE, DEFAULT_TONE, fillStyle, MATERIALS } from '@truestroke/core';
 
 /** Raised when a file is not a usable project. The message is written for the artist. */
 export class ProjectFormatError extends Error {
@@ -175,6 +175,17 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     }));
     return list.length ? { nodes: list, closed: v.closed === true } : null;
   };
+  const fill = (v: Record<string, unknown>): FillStyle => {
+    const { color: _own, ...base } = fillStyle(MATERIALS.find((m) => m.id === v.material)?.id ?? 'flat');
+    return {
+      material: base.material,
+      color2: color(v.color2, base.color2),
+      scale: num(v.scale, 1, 0.1, 10),
+      angle: num(v.angle, 0, -360, 360),
+      raise: num(v.raise, base.raise, 0, 1),
+      shine: num(v.shine, base.shine, 0, 1),
+    };
+  };
   const object = (v: unknown): VectorObject | null => {
     if (!isObj(v) || !Array.isArray(v.paths)) return null;
     if (++objects > LIMITS.objects) throw bad('it holds too many strokes');
@@ -188,8 +199,9 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       opacity: num(v.opacity, 1, 0, 1),
       visible: v.visible !== false,
       locked: v.locked === true,
-      origin: (['scan', 'pencil', 'pen', 'brush', 'path', 'shape'] as const).find((o) => o === v.origin) ?? 'pen',
+      origin: (['scan', 'pencil', 'pen', 'brush', 'path', 'shape', 'fill'] as const).find((o) => o === v.origin) ?? 'pen',
     };
+    if (isObj(v.fill)) out.fill = fill(v.fill);
     if (Array.isArray(v.raw)) {
       const raw = v.raw
         .filter(isObj)
@@ -212,7 +224,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
 
   const layers = input.layers.map((v, i): Layer => {
     if (!isObj(v)) throw bad('a layer cannot be read');
-    const role = (['original', 'prepared', 'extracted', 'refined', 'edits'] as const).find((r) => r === v.role);
+    const role = (['original', 'prepared', 'extracted', 'refined', 'edits', 'colour'] as const).find((r) => r === v.role);
     const base = {
       id: str(v.id) ?? createId('l'),
       name: str(v.name) ?? `Layer ${i + 1}`,
@@ -236,6 +248,15 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     activeLayer: layers.find((l) => l.id === input.activeLayer)?.id ?? layers[layers.length - 1]!.id,
     scan: null,
   };
+  const lamp = input.light;
+  if (isObj(lamp))
+    doc.light = {
+      on: lamp.on !== false,
+      x: num(lamp.x, width * 0.22, -10 * width, 11 * width),
+      y: num(lamp.y, height * 0.12, -10 * height, 11 * height),
+      strength: num(lamp.strength, 0.6, 0, 1),
+      look: lamp.look === 'comic' ? 'comic' : 'soft',
+    };
   const s = input.scan;
   if (isObj(s) && typeof s.originalAsset === 'string') {
     const g = isObj(s.geometry) ? s.geometry : {};

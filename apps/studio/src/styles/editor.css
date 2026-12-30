@@ -206,6 +206,30 @@ button.save-state:hover {
   border-radius: 50%;
   background: var(--accent-ink);
 }
+.lamp {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #17181b;
+  background: #ffcf33;
+  color: #17181b;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 18px rgba(255, 207, 51, 0.8);
+  cursor: grab;
+  touch-action: none;
+}
+.lamp:active {
+  cursor: grabbing;
+}
+.lamp:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
 .corner:active {
   cursor: grabbing;
 }
@@ -497,6 +521,52 @@ button.save-state:hover {
   color: var(--muted);
   font-size: var(--t-xs);
   line-height: 1.35;
+}
+.materials {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 8px 6px;
+}
+.materials label {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  cursor: pointer;
+  text-align: center;
+}
+.materials canvas {
+  width: 100%;
+  max-width: 64px;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+}
+.materials span {
+  font-size: var(--t-xs);
+  line-height: 1.2;
+  color: var(--muted);
+}
+.materials input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.materials label:hover canvas {
+  border-color: var(--text);
+}
+.materials :checked + canvas {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 1px;
+}
+.materials :checked ~ span {
+  color: var(--text);
+  font-weight: 560;
+}
+.materials :focus-visible + canvas {
+  outline: 2.5px solid var(--accent-ink);
+  outline-offset: 2px;
 }
 .facts {
   display: grid;

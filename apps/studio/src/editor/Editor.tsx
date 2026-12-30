@@ -18,6 +18,7 @@ import {
   Maximize2,
   Minus,
   MousePointer2,
+  PaintBucket,
   PanelRight,
   Pencil,
   PenLine,
@@ -48,22 +49,36 @@ import { DrawPanel, LinesPanel, RefinePanel, ScanPanel } from './panels';
 import { Stage } from './Stage';
 import { useShortcuts } from './shortcuts';
 
-const STEPS: { id: StageName; name: string }[] = [
+const STEPS: { id: StageName | 'colour'; name: string }[] = [
   { id: 'scan', name: 'Scan' },
   { id: 'lines', name: 'Lines' },
   { id: 'refine', name: 'Refine' },
   { id: 'draw', name: 'Draw' },
+  // Colouring is drawing with the bucket in hand.
+  { id: 'colour', name: 'Colour' },
 ];
+function openStep(id: StageName | 'colour'): void {
+  if (id !== 'colour') void goTo(id);
+  else if (useEditor.getState().stage === 'draw') setTool('fill');
+  else void goTo('draw').then(() => useEditor.getState().stage === 'draw' && setTool('fill'));
+}
 
 function Steps() {
   const stage = useEditor((s) => s.stage),
+    colouring = useEditor((s) => s.stage === 'draw' && s.tool === 'fill'),
     busy = useEditor((s) => !!s.busy),
     hasScan = useDoc().scan !== null;
   if (!hasScan) return <span />;
   return (
     <nav className="steps" aria-label="Steps">
       {STEPS.map((s) => (
-        <button key={s.id} type="button" aria-current={s.id === stage ? 'step' : undefined} disabled={busy} onClick={() => void goTo(s.id)}>
+        <button
+          key={s.id}
+          type="button"
+          aria-current={s.id === (colouring ? 'colour' : stage) ? 'step' : undefined}
+          disabled={busy}
+          onClick={() => openStep(s.id)}
+        >
           {s.name}
         </button>
       ))}
@@ -192,6 +207,7 @@ const TOOLS: ({ id: Tool; name: string; keys: string; icon: typeof Hand } | null
   { id: 'pen', name: 'Pen', keys: 'P', icon: PenLine },
   { id: 'brush', name: 'Brush', keys: 'B', icon: Brush },
   { id: 'eraser', name: 'Eraser', keys: 'E', icon: Eraser },
+  { id: 'fill', name: 'Colour areas', keys: 'F', icon: PaintBucket },
   null,
   { id: 'path', name: 'Curve', keys: 'K', icon: PenTool },
   { id: 'line', name: 'Line', keys: 'L', icon: Slash },
@@ -323,7 +339,7 @@ function Status() {
   const zoom = useViewport((v) => v.zoom),
     doc = useDoc(),
     { selection, stage, engineMs, busy } = useEditor();
-  const count = doc.layers.reduce((s, l) => s + (l.type === 'vector' && l.visible ? l.objects.length : 0), 0);
+  const count = doc.layers.reduce((s, l) => s + (l.type === 'vector' && l.visible && l.role !== 'colour' ? l.objects.length : 0), 0);
   const refined = stage === 'lines' ? objectsOfRole(doc, 'extracted') : null;
   return (
     <footer className="status num">

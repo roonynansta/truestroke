@@ -25,8 +25,10 @@ import {
 } from '@truestroke/core';
 import { useApp } from '../state/app';
 import { onAssetReady } from '../state/assets';
+import { areas, pourAt, takeAt } from '../state/colour';
 import type { NodeRef, Tool } from '../state/editor';
 import { addStroke, change, currentDoc, drawingLayer, select, selectedObjects, setTool, setTools, useEditor } from '../state/editor';
+import { onPainted } from './paints';
 import type { Overlay } from './render';
 import { FRAME, HANDLES, readColors, render, ROTATE_GAP, sceneSize, selectionBox, showHandle } from './render';
 import { MAX_ZOOM, MIN_ZOOM, toCanvas, useViewport } from './viewport';
@@ -44,7 +46,8 @@ type Drag =
   | { kind: 'transform'; base: VectorObject[]; from: Point; box: Rect; mode: 'move' | 'rotate' | { fx: number; fy: number }; moved: boolean }
   | { kind: 'node'; object: VectorObject; ref: NodeRef; part: 'point' | 'in' | 'out'; from: Point; refs: NodeRef[]; moved: boolean }
   | { kind: 'path'; index: number }
-  | { kind: 'zoom'; from: Point };
+  | { kind: 'zoom'; from: Point }
+  | { kind: 'pour'; at: Point; p: Point };
 
 const CURSOR: Record<Tool, string> = {
   select: 'default',
@@ -59,6 +62,7 @@ const CURSOR: Record<Tool, string> = {
   rect: 'crosshair',
   ellipse: 'crosshair',
   picker: 'crosshair',
+  fill: 'crosshair',
   hand: 'grab',
   zoom: 'zoom-in',
 };
@@ -113,6 +117,8 @@ export class CanvasController {
           if (b.tool === 'path') this.finishPath(false);
           this.overlay.brush = null;
           this.cursor();
+          // Look for the areas now, so that the first tap answers at once.
+          if (s.tool === 'fill' && s.history) void areas(s.history.present).map;
         }
         this.paint();
       }),
@@ -120,6 +126,7 @@ export class CanvasController {
       () => size.disconnect(),
       () => removeEventListener('truestroke-theme', theme),
     );
+    onPainted(this.paint);
     readColors();
     this.resize();
     this.cursor();
@@ -231,6 +238,8 @@ export class CanvasController {
     const s = ed();
     if (this.space || e?.button === 1 || s.view.compare !== 'off') return 'hand';
     if (s.stage !== 'draw') return 'hand';
+    // A tap is never a stroke by accident, so the bucket takes fingers whatever the setting; dragging moves the canvas.
+    if (s.tool === 'fill') return 'fill';
     if (e?.pointerType === 'touch' && (this.penSeen || !useApp.getState().settings.fingerDraws)) return 'hand';
     return s.tool;
   }
@@ -283,6 +292,10 @@ export class CanvasController {
       this.drag = { kind: 'form', tool, from: p };
       return;
     }
+    if (tool === 'fill') {
+      this.drag = { kind: 'pour', at, p };
+      return;
+    }
     if (tool === 'picker') {
       this.pick(at);
       return;
@@ -330,6 +343,11 @@ export class CanvasController {
       return;
     }
     switch (g.kind) {
+      case 'pour':
+        if (Math.hypot(at.x - g.at.x, at.y - g.at.y) < (e.pointerType === 'touch' ? 12 : 6)) return;
+        this.drag = { kind: 'pan', x: at.x, y: at.y, vx: v.x, vy: v.y };
+        this.canvas.style.cursor = 'grabbing';
+        break;
       case 'pan':
         useViewport.setState({ x: g.vx + at.x - g.x, y: g.vy + at.y - g.y });
         break;
@@ -388,6 +406,10 @@ export class CanvasController {
     const s = ed(),
       v = useViewport.getState();
     switch (g.kind) {
+      case 'pour':
+        if (s.tools.pour) void pourAt(g.p);
+        else takeAt(g.p);
+        break;
       case 'pan':
         this.cursor();
         break;
@@ -519,10 +541,12 @@ export class CanvasController {
     // Show the cut live, working from the latest bit of the trail only.
     const s = ed(),
       live = new Map(s.live ?? []),
-      trail = g.trail.slice(-2);
+      trail = g.trail.slice(-2),
+      onColour = findLayer(currentDoc()!, currentDoc()!.activeLayer)?.role === 'colour';
     let hit = false;
     for (const o of pickableObjects(currentDoc()!)) {
-      if (o.locked || !o.visible) continue;
+      // Rubbing out a line leaves the colour under it.
+      if (o.locked || !o.visible || (o.fill && !onColour)) continue;
       const now = live.get(o.id) ?? o;
       if (!now.paths.length || (!trail.some((p) => distanceToObject(now, p) <= r + 1) && trail.length < 2)) continue;
       const cut = o.kind === 'shape' ? (trail.some((p) => distanceToObject(now, p) <= r) ? [] : null) : eraseFromStroke(now, trail, r);

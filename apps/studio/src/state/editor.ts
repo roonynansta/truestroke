@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { History, Layer, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
+import type { FillStyle, History, Layer, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
 import {
   amend,
   commit,
   createHistory,
   createId,
+  fillStyle,
   findLayer,
   layerByRole,
   pickableObjects,
@@ -18,7 +19,8 @@ import {
 } from '@truestroke/core';
 
 export type Stage = 'scan' | 'lines' | 'refine' | 'draw';
-export type Tool = 'select' | 'lasso' | 'node' | 'pencil' | 'pen' | 'brush' | 'eraser' | 'path' | 'line' | 'rect' | 'ellipse' | 'picker' | 'hand' | 'zoom';
+export type Tool =
+  'select' | 'lasso' | 'node' | 'pencil' | 'pen' | 'brush' | 'eraser' | 'path' | 'line' | 'rect' | 'ellipse' | 'picker' | 'fill' | 'hand' | 'zoom';
 export type SourceName = 'original' | 'prepared' | 'extracted' | 'refined';
 export type CompareMode = 'off' | 'slider' | 'side' | 'moved';
 export interface NodeRef {
@@ -34,6 +36,12 @@ export interface ToolSettings {
   eraser: number;
   opacity: number;
   steady: number;
+  /** What the bucket pours. */
+  paint: FillStyle & { color: string };
+  /** Widest gap in a line that still holds colour in, in document pixels; null follows the drawing's size. */
+  gap: number | null;
+  /** The bucket fills areas, or picks one up to change it. */
+  pour: boolean;
 }
 
 export interface ViewState {
@@ -86,7 +94,18 @@ const VIEW: ViewState = {
   panel: true,
   layers: true,
 };
-const TOOLS: ToolSettings = { color: '#1c1b1a', pencil: 2.5, pen: 4, brush: 12, eraser: 24, opacity: 1, steady: 45 };
+const TOOLS: ToolSettings = {
+  color: '#1c1b1a',
+  pencil: 2.5,
+  pen: 4,
+  brush: 12,
+  eraser: 24,
+  opacity: 1,
+  steady: 45,
+  paint: fillStyle('gold'),
+  gap: null,
+  pour: true,
+};
 
 export const useEditor = create<EditorState>(() => ({
   history: null,
@@ -173,7 +192,8 @@ export const select = (ids: Iterable<string>): void => set({ selection: new Set(
 /** The layer new strokes go to. Falls back to a fresh one when the active layer cannot take them. */
 export function drawingLayer(d: TrueStrokeDocument): { doc: TrueStrokeDocument; layer: Layer } {
   const active = findLayer(d, d.activeLayer);
-  if (active && active.visible && !active.locked && active.role !== 'original' && active.role !== 'extracted') return { doc: d, layer: active };
+  if (active && active.visible && !active.locked && active.role !== 'original' && active.role !== 'extracted' && active.role !== 'colour')
+    return { doc: d, layer: active };
   const edits = layerByRole(d, 'edits');
   if (edits && edits.visible && !edits.locked) return { doc: { ...d, activeLayer: edits.id }, layer: edits };
   const layer = vectorLayer('Drawing');
@@ -232,7 +252,7 @@ export function selectAll(color?: string): void {
   if (d) {
     select(
       selectable(d)
-        .filter((o) => !color || o.color === color)
+        .filter((o) => !color || (o.color === color && !o.fill))
         .map((o) => o.id),
     );
     if (!['select', 'lasso', 'node'].includes(get().tool)) set({ tool: 'select' });

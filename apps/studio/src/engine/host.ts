@@ -1,5 +1,17 @@
-import type { Raster, ScanGeometry } from '@truestroke/core';
-import { correctTone, detectPaper, extractDrawing, fitRaster, lookAtArt, refineDrawing, straightenScan } from '@truestroke/core';
+import type { Raster, ScanGeometry, Surface } from '@truestroke/core';
+import {
+  correctTone,
+  detectPaper,
+  extractDrawing,
+  findRegions,
+  fitRaster,
+  lightSurface,
+  lookAtArt,
+  makeSurface,
+  patternUnit,
+  refineDrawing,
+  straightenScan,
+} from '@truestroke/core';
 import type { EncodedImage, Jobs, JobName, Reply, Request } from './protocol';
 
 const SMALL = 1000;
@@ -60,6 +72,7 @@ class MissingPhoto extends Error {}
 /** The engine's job runner. Holds the open photo; `post` sends progress and results back. */
 export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) => void): (request: Request) => Promise<void> {
   const photos = new Map<string, { full: Raster; small: Raster; scale: number }>();
+  const surfaces = new Map<string, Surface>();
   let straight: { id: string; page: Raster } | null = null;
   const photo = (key: string) => {
     const p = photos.get(key);
@@ -105,6 +118,21 @@ export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) 
     async extract({ scan, params, lightOnDark }, progress) {
       const raster = scan instanceof Blob ? (await decode(scan)).raster : scan;
       return { result: extractDrawing(raster, params, progress, lightOnDark) };
+    },
+    async areas({ ink, width, height, ends, gap }) {
+      const result = findRegions(ink, width, height, ends, gap);
+      return { result, transfer: [result.label.buffer] };
+    },
+    async paint({ key, object, light, page, k }) {
+      let s = surfaces.get(key);
+      if (!s) {
+        s = makeSurface(object, object.fill!, patternUnit(page.width, page.height), k)!;
+        surfaces.set(key, s);
+        // Moving the lamp needs the latest ones only.
+        if (surfaces.size > 60) surfaces.delete(surfaces.keys().next().value!);
+      }
+      const bitmap = await createImageBitmap(toImageData(lightSurface(s, object.fill!, light, page)));
+      return { result: { bitmap, box: s.box }, transfer: [bitmap] };
     },
     async refine({ extracted, gaps, params, unit, previous }, progress) {
       return { result: refineDrawing(extracted, gaps, params, unit, previous ?? undefined, progress) };

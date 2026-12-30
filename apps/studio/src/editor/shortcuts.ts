@@ -19,6 +19,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   r: 'rect',
   o: 'ellipse',
   i: 'picker',
+  f: 'fill',
   h: 'hand',
   z: 'zoom',
 };
@@ -65,6 +66,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['R', 'Rectangle'],
       ['O', 'Ellipse'],
       ['I', 'Pick a colour'],
+      ['F', 'Colour areas'],
       ['H', 'Move the canvas'],
       ['Z', 'Zoom'],
       ['[', 'Smaller tool'],

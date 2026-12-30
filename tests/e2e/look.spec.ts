@@ -1,6 +1,6 @@
 /** Takes the screenshots that people review by eye. No assertions about looks are made here. */
 import type { Page } from '@playwright/test';
-import { button, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, test, trace } from './kit';
+import { button, drag, draw, expect, importPhoto, LOGO, pick, refine, SAMPLE, tap, test, toColour, trace } from './kit';
 
 const OUT = 'test-results/look';
 async function tour(page: Page, tag: string, all: boolean) {
@@ -145,3 +145,46 @@ test.describe('home with projects', () => {
     await page.screenshot({ path: `${OUT}/desktop-17-home-projects.png`, fullPage: true });
   });
 });
+for (const [n, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['tablet', { width: 820, height: 1180 }],
+  ['phone', { width: 390, height: 844 }],
+  ['phone-wide', { width: 844, height: 390 }],
+] as const)
+  test.describe(`colour on ${n}`, () => {
+    test.use({ viewport, hasTouch: n !== 'desktop', isMobile: n !== 'desktop', deviceScaleFactor: n === 'desktop' ? 1 : 2 });
+    test('look', async ({ page }) => {
+      const shot = async (s: string) => {
+        await page.waitForTimeout(1800);
+        await page.screenshot({ path: `${OUT}/${n}-colour-${s}.png` });
+      };
+      await toColour(page);
+      await shot('1-start');
+      for (const [m, x, y] of [
+        ['Shiny metal', 150, 300],
+        ['Night sky', 230, 300],
+        ['Round fade', 660, 310],
+        ['Stone', 330, 450],
+        ['Stone', 620, 480],
+        ['Lava', 470, 400],
+        ['Grass', 500, 545],
+        ['Cloth', 240, 650],
+        ['Leather', 75, 700],
+        ['Leather', 935, 700],
+        ['Brushed metal', 275, 700],
+        ['Brushed metal', 360, 700],
+        ['Brushed metal', 482, 700],
+        ['Brushed metal', 575, 700],
+        ['Brushed metal', 662, 700],
+        ['Watercolour', 470, 240],
+      ] as const) {
+        await pick(page, m);
+        await tap(page, x, y);
+      }
+      await shot('2-filled');
+      await page.getByText('Change', { exact: true }).click();
+      await tap(page, 240, 650);
+      await page.getByText('Comic', { exact: true }).click();
+      await shot('3-change');
+    });
+  });

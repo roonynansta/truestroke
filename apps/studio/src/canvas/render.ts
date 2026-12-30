@@ -5,6 +5,7 @@ import type { SourceName } from '../state/editor';
 import { selectedObjects, useEditor } from '../state/editor';
 import type { Ctx } from './compose';
 import { blueprint, drawLayer, drawObject, shapeOf } from './compose';
+import { forgetWaiting } from './paints';
 import type { Viewport } from './viewport';
 
 interface Colors {
@@ -127,6 +128,7 @@ export const MOVED_SCALE = ['#a9c7d3', '#7fb0c4', '#c9a24a', '#d97b35', '#c94a2e
 export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): void {
   if (!colors) readColors();
   const c = colors!;
+  forgetWaiting();
   const s = useEditor.getState();
   const d = s.history?.present;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -222,7 +224,7 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   const focus = s.stage === 'lines' ? 'extracted' : s.stage === 'refine' ? 'refined' : null;
   const rasters = d.layers.filter((l) => l.type === 'raster' && l.visible && !focus);
   for (const l of rasters) drawLayer(ctx, l, d);
-  underlay();
+  if (s.tool !== 'fill') underlay();
   const list: Layer[] = focus
     ? d.layers.filter((l) => l.role === focus).map((l) => ({ ...l, visible: true, opacity: 1 }))
     : d.layers.filter((l) => l.type === 'vector' && l.visible);
