@@ -359,6 +359,35 @@ function slidingMedian(row: Uint8Array, half: number, every: number): Float32Arr
 }
 
 /**
+ * How strong the printing is along one line, judged by its neighbours. A pen that follows a printed line for a long way
+ * looks like strong printing there, but the lines beside it tell the difference. Null where there are too few to ask.
+ */
+function alongside(ink: InkChannels, lines: PrintedLine[], of: PrintedLine, every: number): Float32Array[] | null {
+  const mid = of.at.length >> 1,
+    near = lines
+      .filter((q) => q.upright === of.upright && q !== of)
+      .sort((a, b) => Math.abs(a.at[mid]! - of.at[mid]!) - Math.abs(b.at[mid]! - of.at[mid]!))
+      .slice(0, 12);
+  if (near.length < 4) return null;
+  const v = viewOf(ink.width, ink.height, of.upright),
+    n = of.at.length;
+  return ink.planes.map((p) => {
+    const rows = near.map((q) => {
+      // The strongest of three places across, as the track can be a pixel out.
+      const row = Uint8Array.from({ length: n }, (_, s) => {
+        const c = Math.round(q.at[s]!),
+          a = Math.min(v.along - 1, s * STEP);
+        let most = 0;
+        for (let k = -1; k <= 1; k++) if (c + k >= 0 && c + k < v.across) most = Math.max(most, p[v.index(a, c + k)]!);
+        return most;
+      });
+      return slidingMedian(row, 60, every);
+    });
+    return Float32Array.from({ length: rows[0]!.length }, (_, k) => median(rows.map((r) => r[k]!)));
+  });
+}
+
+/**
  * Takes the printed lines out of the picture and leaves whatever was drawn over them.
  *
  * Inks laid over each other each take their share of the light, so the printing can be divided out:
@@ -371,7 +400,8 @@ export function removePrintedLines(ink: InkChannels, printed: PrintedLines, unit
   const R = Math.max(3, Math.ceil(5.5 * unit)),
     size = 2 * R + 1,
     every = 6;
-  for (const l of printed.lines) {
+  const typical = printed.lines.map((l) => alongside(ink, printed.lines, l, every));
+  for (const [index, l] of printed.lines.entries()) {
     const v = viewOf(ink.width, ink.height, l.upright),
       n = l.at.length;
     const trackAt = (a: number) => {
@@ -388,11 +418,12 @@ export function removePrintedLines(ink: InkChannels, printed: PrintedLines, unit
     };
     const near = Math.max(6, Math.round((45 * unit) / STEP));
     // The printing's strength at each distance from its middle, near here and over a longer stretch.
-    const usual = ink.planes.map((p) =>
+    const limit = typical[index];
+    const usual = ink.planes.map((p, plane) =>
       Array.from({ length: size }, (_, o) => {
         const row = Uint8Array.from({ length: n }, (__, s) => read(p, Math.min(v.along - 1, s * STEP), l.at[s]! + o - R));
         const far = slidingMedian(row, near * 5, every);
-        return slidingMedian(row, near, every).map((q, k) => Math.min(q, far[k]! * 1.35 + 3));
+        return slidingMedian(row, near, every).map((q, k) => Math.min(q, far[k]! * 1.35 + 3, limit ? limit[plane]![k]! * 1.35 + 4 : 255));
       }),
     );
     // How far from its middle the printing reaches.
