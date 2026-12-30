@@ -49,6 +49,10 @@ export function PaintControls({ paint, set }: { paint: Paint; set: (p: Partial<P
   const m = MATERIALS.find((q) => q.id === paint.material)!;
   return (
     <>
+      <Section title={m.two ? 'Colours' : 'Colour'}>
+        <ColorRow value={paint.color} onChange={(color) => set({ color }, 'color')} colors={PAINTS} name={m.two ? 'First colour' : 'Colour'} />
+        {m.two && <ColorRow value={paint.color2} onChange={(color2) => set({ color2 }, 'color2')} colors={PAINTS} name="Second colour" />}
+      </Section>
       <Section title="Texture">
         <div className="materials" role="radiogroup" aria-label="Texture">
           {MATERIALS.map((q) => (
@@ -67,10 +71,6 @@ export function PaintControls({ paint, set }: { paint: Paint; set: (p: Partial<P
             </label>
           ))}
         </div>
-      </Section>
-      <Section title={m.two ? 'Colours' : 'Colour'}>
-        <ColorRow value={paint.color} onChange={(color) => set({ color }, 'color')} colors={PAINTS} name={m.two ? 'First colour' : 'Colour'} />
-        {m.two && <ColorRow value={paint.color2} onChange={(color2) => set({ color2 }, 'color2')} colors={PAINTS} name="Second colour" />}
       </Section>
       <Section title="Shape it">
         <Slider

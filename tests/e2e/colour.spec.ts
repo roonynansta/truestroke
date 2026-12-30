@@ -2,19 +2,19 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { button, download, expect, pick, tap, test, toColour } from './kit';
 
-const pixel = (page: Page, x: number, y: number) =>
-  page
-    .getByTestId('canvas')
-    .evaluate(
-      (c, [px, py]) => [
-        ...(c as HTMLCanvasElement).getContext('2d')!.getImageData((c as HTMLCanvasElement).width * px!, (c as HTMLCanvasElement).height * py!, 1, 1).data,
-      ],
-      [x, y],
-    );
+/** Average colour of a patch in the middle of the canvas. */
+const patch = (page: Page) =>
+  page.getByTestId('canvas').evaluate((e) => {
+    const c = e as HTMLCanvasElement,
+      d = c.getContext('2d')!.getImageData(c.width * 0.4, c.height * 0.4, c.width * 0.2, c.height * 0.2).data,
+      sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k]! += d[i + k]!;
+    return sum.map((v) => Math.round((v * 40) / d.length) / 10);
+  });
 
 test('a sketched badge gets colour, light and an export', async ({ page }) => {
   await toColour(page);
-  const plain = await pixel(page, 0.5, 0.72);
+  const plain = await patch(page);
   await pick(page, 'Lava');
   await tap(page, 470, 400);
   await expect(button(page, /^Undo: Colour area/)).toBeVisible();
@@ -23,10 +23,10 @@ test('a sketched badge gets colour, light and an export', async ({ page }) => {
   await expect(button(page, 'Hide Colour')).toBeVisible();
   await button(page, 'Fill every empty area').click();
   await expect(page.getByText(/Coloured \d+ areas/)).toBeVisible();
-  await expect.poll(() => pixel(page, 0.5, 0.72)).not.toEqual(plain);
+  await expect.poll(() => patch(page)).not.toEqual(plain);
 
   // The lamp moves and the shading follows.
-  const before = await pixel(page, 0.5, 0.72),
+  const before = await patch(page),
     lamp = page.getByTestId('lamp'),
     at = (await lamp.boundingBox())!;
   await page.mouse.move(at.x + 20, at.y + 20);
@@ -34,7 +34,7 @@ test('a sketched badge gets colour, light and an export', async ({ page }) => {
   await page.mouse.move(at.x + 500, at.y + 480, { steps: 10 });
   await page.mouse.up();
   expect((await lamp.boundingBox())!.x).toBeGreaterThan(at.x + 300);
-  await expect.poll(() => pixel(page, 0.5, 0.72)).not.toEqual(before);
+  await expect.poll(() => patch(page)).not.toEqual(before);
   await expect(button(page, /^Undo: Move the light/)).toBeVisible();
 
   // Pinned under the lines, kept in the project, and in every export.

@@ -524,10 +524,11 @@ button.save-state:hover {
 }
 .materials {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   gap: 8px 6px;
 }
 .materials label {
+  min-width: 0;
   position: relative;
   display: grid;
   gap: 3px;
@@ -543,6 +544,9 @@ button.save-state:hover {
   border: 1px solid var(--border-strong);
 }
 .materials span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   font-size: var(--t-xs);
   line-height: 1.2;
   color: var(--muted);
@@ -679,6 +683,9 @@ button.save-state:hover {
 }
 .layer.off .layer-name {
   color: var(--faint);
+}
+.layer.off:hover .layer-name {
+  color: var(--muted);
 }
 .layer-kind {
   width: 26px;
