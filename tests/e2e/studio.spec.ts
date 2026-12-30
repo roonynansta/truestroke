@@ -1,4 +1,4 @@
-import { accessible, blank, button, download, drag, draw, expect, importPhoto, refine, SAMPLE, strokeCount, test, trace } from './kit';
+import { accessible, blank, button, download, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, strokeCount, test, trace } from './kit';
 
 test('home screen offers every way to start', async ({ page }) => {
   await page.goto('./');
@@ -139,6 +139,30 @@ test('broken, unsupported and empty files get a plain explanation', async ({ pag
   await project.setInputFiles({ name: 'bad.truestroke', mimeType: 'application/zip', buffer: Buffer.from('junk') });
   await expect(page.getByText('This is not a TrueStroke project file.')).toBeVisible();
   await expect(button(page, /Import a drawing/)).toBeVisible();
+});
+
+test('a white logo on black becomes shapes, and one tap recolours them all', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#photo-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: LOGO() });
+  await expect(page.getByText(/looks like a logo/)).toBeVisible({ timeout: 20_000 });
+  await button(page, 'Find the lines').click();
+  await expect(page.locator('.status')).toContainText('5 shapes', { timeout: 30_000 });
+  await expect(page.getByRole('radio', { name: /Logo or flat art/ })).toBeChecked();
+  await page.getByText('Pencil sketch').click();
+  await expect(page.getByText('Dark on light')).toBeVisible();
+  await page.getByText('Dark on light').click();
+  await expect(page.getByText(/of the page into ink/)).toBeVisible({ timeout: 30_000 });
+  await button(page, 'It is a logo or flat art').click();
+  await expect(page.locator('.status')).toContainText('5 shapes', { timeout: 30_000 });
+  await button(page, 'Refine these shapes').click();
+  await expect(page.getByText('What changed')).toBeVisible({ timeout: 20_000 });
+  await draw(page);
+  await button(page, 'Select all').click();
+  await expect(page.locator('.status')).toContainText('5 selected');
+  await button(page, 'Colour #d9902f').click();
+  await expect(button(page, 'Colour #d9902f')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Select none').click();
+  await expect(page.locator('.status')).toContainText('5 strokes');
 });
 
 test('a dropped picture opens', async ({ page }) => {

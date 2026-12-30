@@ -1,6 +1,6 @@
 /** Takes the screenshots that people review by eye. No assertions about looks are made here. */
 import type { Page } from '@playwright/test';
-import { button, drag, draw, expect, importPhoto, refine, SAMPLE, test, trace } from './kit';
+import { button, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, test, trace } from './kit';
 
 const OUT = 'test-results/look';
 async function tour(page: Page, tag: string, all: boolean) {
@@ -92,6 +92,40 @@ for (const [n, viewport] of [
   test.describe(n, () => {
     test.use({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     test('look', async ({ page }) => tour(page, n, false));
+  });
+for (const [n, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const)
+  test.describe(`logo on ${n}`, () => {
+    test.use({ viewport, hasTouch: n === 'phone', isMobile: n === 'phone' });
+    test('look', async ({ page }) => {
+      const shot = async (s: string) => {
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${OUT}/${n}-logo-${s}.png` });
+      };
+      await page.goto('./');
+      await page.locator('#photo-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: LOGO() });
+      await expect(page.getByRole('navigation', { name: 'Steps' })).toBeVisible({ timeout: 20_000 });
+      await shot('1-scan');
+      await button(page, 'Find the lines').click();
+      await expect(button(page, 'Refine these shapes')).toBeEnabled({ timeout: 40_000 });
+      await shot('2-lines');
+      await page.getByText('Pencil sketch').click();
+      await page.getByText('Dark on light').click();
+      await expect(page.getByText(/of the page into ink/)).toBeVisible({ timeout: 30_000 });
+      await page.locator('.panel-scroll').evaluate((e) => e.scrollTo(0, 0));
+      await shot('3-warning');
+      await button(page, 'It is a logo or flat art').click();
+      await expect(button(page, 'Refine these shapes')).toBeEnabled({ timeout: 40_000 });
+      await button(page, 'Refine these shapes').click();
+      await expect(page.getByText('What changed')).toBeVisible({ timeout: 20_000 });
+      await shot('4-refine');
+      await draw(page);
+      await shot('5-draw');
+      await button(page, 'Select all').click();
+      await shot('6-selected');
+    });
   });
 test.describe('home with projects', () => {
   test.use({ viewport: { width: 1440, height: 900 } });

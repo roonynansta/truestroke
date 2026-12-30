@@ -26,7 +26,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches
       .open(CACHE)
-      .then((c) => c.match(key, { ignoreSearch: true }))
+      // Hosts may mark files as varying by origin, which would hide them from a page that asks another way.
+      .then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true }))
       .then((hit) => hit || fetch(request)),
   );
 });

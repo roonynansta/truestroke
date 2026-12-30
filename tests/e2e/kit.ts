@@ -1,6 +1,8 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { emblem } from '../../scripts/lib/logos';
+import { encodePng } from '../../scripts/lib/png';
 
 /** Every test also fails if the page logs an error or asks another server for anything. */
 export const test = base.extend<{ page: Page }>({
@@ -18,6 +20,8 @@ export const test = base.extend<{ page: Page }>({
 export { expect };
 
 export const SAMPLE = (n: string) => `apps/studio/public/samples/${n}.jpg`;
+/** An invented white emblem on black. */
+export const LOGO = () => Buffer.from(encodePng(emblem(900, '#000000', { main: '#ffffff', second: '#ffffff' })));
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
 export async function importPhoto(page: Page, file = SAMPLE('cat-angled')) {
@@ -46,6 +50,8 @@ export async function blank(page: Page) {
 
 /** Automated accessibility rules (axe), colour contrast included. */
 export async function accessible(page: Page) {
+  // Colours are only final once a dialog or panel has finished fading in.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
   await page.evaluate(readFileSync('node_modules/axe-core/axe.min.js', 'utf8'));
   const found = await page.evaluate(async () => {
     const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
@@ -64,7 +70,7 @@ export async function drag(page: Page, pts: [number, number][], steps = 8) {
   for (const p of pts.slice(1)) await page.mouse.move(...at(p), { steps });
   await page.mouse.up();
 }
-export const strokeCount = async (page: Page) => Number(/(\d+) strokes/.exec((await page.locator('.status').textContent()) ?? '')?.[1] ?? -1);
+export const strokeCount = async (page: Page) => Number(/(\d+) strokes?\b/.exec((await page.locator('.status').textContent()) ?? '')?.[1] ?? -1);
 export async function setSlider(page: Page, name: string, value: number) {
   await page.getByRole('textbox', { name: `${name}, exact value` }).fill(String(value));
   await page.keyboard.press('Enter');

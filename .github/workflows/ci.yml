@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches-ignore: [screenshots]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -28,6 +29,8 @@ jobs:
   browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +41,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: browser-results, path: test-results, retention-days: 14 }
+      # Keeps the latest pictures where people can look at them: one commit on a branch of its own.
+      - if: always() && github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/shots/failed && cp -r test-results/look /tmp/shots/ || true
+          for f in $(find test-results -name 'test-failed-*.png'); do cp "$f" "/tmp/shots/failed/$(basename "$(dirname "$f")").png"; done
+          cd /tmp/shots && git init -q -b screenshots && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Screenshots of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots

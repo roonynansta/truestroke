@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight, X } from 'lucide-react';
 
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -167,10 +167,15 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
-    const d = ref.current!;
+  // A layout effect, so that the dialog closes while it is still on the page: only then can focus go back.
+  useLayoutEffect(() => {
+    const d = ref.current!,
+      before = document.activeElement as HTMLElement | null;
     if (!d.open) d.showModal();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
