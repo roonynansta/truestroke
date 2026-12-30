@@ -369,7 +369,7 @@ function Status() {
       <span>
         {busy
           ? busy.label
-          : engineMs
+          : engineMs >= 1
             ? `Last step took ${engineMs < 1000 ? `${Math.round(engineMs)} ms` : `${(engineMs / 1000).toFixed(1)} s`} on this device`
             : ''}
       </span>

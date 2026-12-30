@@ -2,7 +2,7 @@ import type { TrueStrokeDocument } from '@truestroke/core';
 import { assetsOf, createDocument, createId, DEFAULT_EXTRACT, DEFAULT_REFINE } from '@truestroke/core';
 import { FILE_EXTENSION, MIME_TYPE, packProject, ProjectFormatError, unpackProject } from '@truestroke/project-format';
 import type { ProjectRow } from './db';
-import { db, storageMessage } from './db';
+import { db, pack, storageMessage, unpack } from './db';
 import { assetBlob, clearAssets, putAsset } from './assets';
 import { useApp } from './app';
 import { closeDocument, currentDoc, openDocument, useEditor } from './editor';
@@ -42,16 +42,19 @@ export async function saveProject(manual = false): Promise<boolean> {
     try {
       const thumb = await thumbnail(doc);
       const need = assetsOf(doc);
+      const stored = new Set((await db.assets.where('project').equals(doc.id).toArray()).map((a) => a.id));
+      // Read before the transaction opens: it closes by itself while anything else is awaited.
+      const fresh = await Promise.all(
+        need.flatMap((id) => {
+          const b = stored.has(id) ? undefined : assetBlob(id);
+          return b ? [pack(b).then((blob) => ({ key: `${doc.id}/${id}`, project: doc.id, id, blob }))] : [];
+        }),
+      );
+      const small = thumb && (await pack(thumb));
       await db.transaction('rw', db.projects, db.assets, async () => {
         const have = await db.assets.where('project').equals(doc.id).toArray();
-        const ids = new Set(have.map((a) => a.id));
         await db.assets.bulkDelete(have.filter((a) => !need.includes(a.id)).map((a) => a.key));
-        await db.assets.bulkPut(
-          need
-            .filter((id) => !ids.has(id))
-            .map((id) => ({ key: `${doc.id}/${id}`, project: doc.id, id, blob: assetBlob(id)! }))
-            .filter((a) => a.blob),
-        );
+        await db.assets.bulkPut(fresh);
         await db.projects.put({
           id: doc.id,
           name: doc.name,
@@ -61,7 +64,7 @@ export async function saveProject(manual = false): Promise<boolean> {
           height: doc.height,
           strokes: countStrokes(doc),
           document: doc,
-          thumbnail: thumb,
+          thumbnail: small,
         });
       });
       ok = true;
@@ -113,7 +116,7 @@ export async function openProject(id: string): Promise<void> {
       return;
     }
     clearAssets();
-    for (const a of await db.assets.where('project').equals(id).toArray()) putAsset(a.blob, null, a.id);
+    for (const a of await db.assets.where('project').equals(id).toArray()) putAsset(unpack(a.blob), null, a.id);
     show(row.document, row.createdAt, 'saved');
   } catch (e) {
     say(storageMessage(e), 'error');

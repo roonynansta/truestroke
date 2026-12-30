@@ -405,6 +405,10 @@ describe('photo workflow', () => {
     // Save, leave, reopen.
     const name = doc().name;
     expect(await saveProject()).toBe(true);
+    // Files are stored as bytes: Safari's private windows refuse Blobs.
+    const files = await db.assets.toArray();
+    expect(files.length).toBeGreaterThan(1);
+    for (const f of files) expect(f.blob).toMatchObject({ type: expect.stringMatching(/^image\//) as string, bytes: expect.anything() as ArrayBuffer });
     await act(() => leaveProject());
     expect(useApp.getState().screen).toBe('home');
     await waitFor(() => screen.getByRole('button', { name: `Open ${name}` }));

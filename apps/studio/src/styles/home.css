@@ -187,6 +187,7 @@
   position: relative;
   display: grid;
   gap: 7px;
+  align-content: start;
   min-width: 0;
 }
 .piece-open {

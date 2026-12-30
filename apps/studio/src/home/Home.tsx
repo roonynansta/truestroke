@@ -21,7 +21,7 @@ import { packProject } from '@truestroke/project-format';
 import { Engine } from '../engine/client';
 import { useApp } from '../state/app';
 import type { ProjectRow } from '../state/db';
-import { db } from '../state/db';
+import { db, unpack } from '../state/db';
 import { deleteProject, duplicateProject, listProjects, openAny, openProject, openSample, renameProject } from '../state/projects';
 import { drawObject } from '../canvas/compose';
 import { saveFile } from '../platform/save';
@@ -144,7 +144,7 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
     toast = useApp((s) => s.toast);
   useEffect(() => {
     if (!row.thumbnail) return;
-    const u = URL.createObjectURL(row.thumbnail);
+    const u = URL.createObjectURL(unpack(row.thumbnail));
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [row.thumbnail]);
@@ -162,7 +162,7 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
         (await db.assets.where('project').equals(row.id).toArray()).map(async (a) => ({
           id: a.id,
           type: a.blob.type,
-          bytes: new Uint8Array(await a.blob.arrayBuffer()),
+          bytes: new Uint8Array(await unpack(a.blob).arrayBuffer()),
         })),
       );
       void saveFile(
@@ -170,7 +170,7 @@ function Project({ row, refresh }: { row: ProjectRow; refresh: () => void }) {
           (await packProject({
             document: row.document,
             assets,
-            thumbnail: row.thumbnail ? new Uint8Array(await row.thumbnail.arrayBuffer()) : undefined,
+            thumbnail: row.thumbnail ? new Uint8Array(await unpack(row.thumbnail).arrayBuffer()) : undefined,
           })) as Uint8Array<ArrayBuffer>,
         ]),
         `${row.name.replace(/[\\/:*?"<>|]+/g, ' ')}.truestroke`,

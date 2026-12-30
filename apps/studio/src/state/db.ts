@@ -11,14 +11,18 @@ export interface ProjectRow {
   height: number;
   strokes: number;
   document: TrueStrokeDocument;
-  thumbnail: Blob | null;
+  thumbnail: Stored | null;
 }
 export interface AssetRow {
   key: string;
   project: string;
   id: string;
-  blob: Blob;
+  blob: Stored;
 }
+/** Safari in a private window refuses to store Blobs, so files are kept as their bytes. Older rows may still hold Blobs. */
+export type Stored = Blob | { type: string; bytes: ArrayBuffer };
+export const pack = async (b: Blob): Promise<Stored> => ({ type: b.type, bytes: await b.arrayBuffer() });
+export const unpack = (s: Stored): Blob => (s instanceof Blob ? s : new Blob([s.bytes], { type: s.type }));
 
 export const db = new Dexie('truestroke') as Dexie & { projects: EntityTable<ProjectRow, 'id'>; assets: EntityTable<AssetRow, 'key'> };
 db.version(1).stores({ projects: 'id, modifiedAt', assets: 'key, project' });

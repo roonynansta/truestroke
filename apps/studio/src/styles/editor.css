@@ -878,7 +878,7 @@ button.save-state:hover {
   .status {
     display: none;
   }
-  :root:has(.editor) .toasts {
+  :root:has(.editor .side) .toasts {
     left: 50%;
     top: 96px;
     bottom: auto;
@@ -942,12 +942,13 @@ button.save-state:hover {
   .panel,
   .layers {
     flex: 1 1 0;
+    max-height: none;
   }
   .panel-foot {
     grid-auto-flow: row;
     padding: 7px 10px;
   }
-  :root:has(.editor) .toasts {
+  :root:has(.editor .side) .toasts {
     left: calc(50% - 110px);
     top: 50px;
     bottom: auto;
@@ -1031,11 +1032,14 @@ button.save-state:hover {
     height: 40px;
   }
   .palette {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 32px));
+    gap: 6px;
   }
   .palette button {
-    width: 32px;
-    height: 32px;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
   }
 }
 
