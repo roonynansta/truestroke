@@ -17,6 +17,10 @@ _Left: input. Right: what the engine in this repository made from it with its de
 | ---------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
 | ![The photo beside the refined drawing](docs/media/studio-compare.png) | ![A logo traced as shapes](docs/media/studio-logo.png) | ![Layers on a phone](docs/media/studio-phone.png) |
 
+|                                                                                                     |                                                                                                 |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| ![A sketched badge coloured with metal, stone, lava, grass and cloth](docs/media/studio-colour.jpg) | ![The same badge on a thumbnail template, with a sticker edge](docs/media/studio-templates.jpg) |
+
 ## What it is for
 
 Artists who draw on paper usually have two choices: trace everything again by hand, or give the drawing to an image generator that returns a different one. TrueStroke is a third way.
@@ -106,7 +110,7 @@ There is no server, account, analytics or tracking. The page's security policy o
 
 ## Known limits
 
-- **Few real photographs have been tried.** Measurements use computer-made drawings, plus two real notebook pages judged by eye. Expect to adjust settings now and then.
+- **Real photos are harder than clean drawings.** On 704 real photos of hand-drawn charts, version 1.1 finds on average 95% of the boxes, 98% of the words and 87% of the arrows with its default settings. See [Measurements](docs/ENGINE.md#real-photos-and-scans).
 - **Soft shading, smudges and washes** are not lines. They come out as noise, as filled patches, or not at all.
 - **Lines drawn over each other several times** are blended into one or left as several, depending on the _Blend_ setting. The engine cannot know which pass you meant.
 - **Logos with gradients** or photos inside are cut into a few flat colours.

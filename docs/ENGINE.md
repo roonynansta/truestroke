@@ -62,6 +62,30 @@ Two loose ends are joined when they are near, point at each other, have similar 
 
 ## Measurements
 
+### Real photos and scans
+
+1,039 real photos and scans of drawings, none of them made by a computer, were run through the app's own steps with its default settings, once with version 1.0 and once with 1.1.
+
+**704 hand-drawn charts** (hdBPMN by Schäfer, van der Aa, Leopold and Stuckenschmidt, CC BY 4.0), by about a hundred people, on plain, ruled and squared paper. People marked every arrow, box and word, so the result can be scored without looking at it. `scripts/score-diagrams.ts` does that.
+
+| Share found, mean of all pages                            | 1.0 | 1.1 |
+| --------------------------------------------------------- | --: | --: |
+| Arrows and connecting lines                               | 77% | 87% |
+| Boxes and symbols                                         | 82% | 95% |
+| Words                                                     | 88% | 98% |
+| Traced lines that belong to nothing that was marked       | 10% |  8% |
+| Pages with 90% or more of the arrows, boxes and words     |  97 | 287 |
+| Pages with less than half of the arrows, boxes or words   |  93 |   4 |
+| Pages where the page finder cut off a part of the drawing | 124 |   6 |
+
+Not everything unmarked is a mistake: the frames and titles of the charts are not marked either. The worst of these photos also showed what to repair, so new photos may do a little less well.
+
+**186 pages of pen and pencil sketches** (oitkenmen, CC0) **and 149 drawings of screens** (Sketch2Code by Microsoft, MIT) have no marks. There, a second and much simpler look for ink says how much of it the traced lines cover (`scripts/many.ts`): 84.0% before and 90.3% now for the sketches, 96.1% and 98.0% for the screens.
+
+The pictures are not part of this repository.
+
+### Drawings made by a computer
+
 On invented logos in one to three colours, the traced shapes cover the same area as the original to 99.5% or better from a clean file and 97.8% or better from a JPEG at quality 80 (`tests/integration/artwork.test.ts` holds them to 99.3% and 97.5%). Tips that fade out below half a pixel end slightly early, and colour gradients are cut into a few flat steps. Chalk on a dark board, in two simulated phone photos, reaches an F1 above 99.
 
 Measured with `npm run bench` on the test drawings in `scripts/lib/drawings.ts`, where the true lines are known. **These drawings are computer-made.** Good results on them do not prove that every real photo works.
@@ -131,6 +155,10 @@ The app works at 2400 px on the long side unless told otherwise, and runs all of
 
 ## Where it struggles
 
+- **Pencil as pale as the squares it is drawn on.** Dashes and thin lines go together with the printing.
+- **Handwriting smaller than about 25 px** keeps its place and rhythm, but letters lose parts.
+- **Small pictures.** Under about 1,000 px on the long side a pen line is one pixel wide and breaks. The app says so.
+- **Spiral bindings, punched holes and the edge of a table** are traced when they touch the page.
 - **Shading and washes.** The engine looks for lines. Soft tone becomes patches, broken bits or nothing.
 - **Dense scribbles.** Where strokes merge into one dark area there is no line left to find, and the area becomes a filled shape.
 - **Passes over the same line.** They are blended or kept apart by distance alone. The engine cannot know which pass was meant.
