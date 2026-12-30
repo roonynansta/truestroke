@@ -70,7 +70,7 @@ export async function drag(page: Page, pts: [number, number][], steps = 8) {
   for (const p of pts.slice(1)) await page.mouse.move(...at(p), { steps });
   await page.mouse.up();
 }
-export const strokeCount = async (page: Page) => Number(/(\d+) strokes?\b/.exec((await page.locator('.status').textContent()) ?? '')?.[1] ?? -1);
+export const strokeCount = async (page: Page) => Number(/(\d+) stroke/.exec((await page.locator('.status').textContent()) ?? '')?.[1] ?? -1);
 export async function setSlider(page: Page, name: string, value: number) {
   await page.getByRole('textbox', { name: `${name}, exact value` }).fill(String(value));
   await page.keyboard.press('Enter');

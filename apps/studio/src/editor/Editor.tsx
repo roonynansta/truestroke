@@ -248,7 +248,7 @@ function Side() {
   const layers = stage === 'draw';
   if (phone)
     return (
-      <aside className="side" aria-label="Controls">
+      <aside className="side" aria-label="Controls" data-folded={open ? undefined : ''}>
         <div className="sheet-tabs" role="tablist">
           <button
             className="tab"
@@ -308,7 +308,7 @@ function Side() {
 }
 
 function usePhone(): boolean {
-  const q = '(max-width: 720px)',
+  const q = '(max-width: 720px), (max-height: 480px) and (max-width: 960px)',
     [phone, set] = useState(() => matchMedia(q).matches);
   useEffect(() => {
     const m = matchMedia(q),

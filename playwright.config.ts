@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /touch|look/ },
     { name: 'touch', use: { ...devices['Desktop Chrome'] }, testMatch: /touch/ },
-    { name: 'look', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1 }, testMatch: /look/ },
+    { name: 'look', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1, launchOptions: { args: ['--font-render-hinting=none'] } }, testMatch: /look/ },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } }, testMatch: /workflow/ },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } }, testMatch: /workflow/ },
   ],

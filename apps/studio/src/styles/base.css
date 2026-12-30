@@ -547,6 +547,12 @@ dialog::backdrop {
   width: min(520px, calc(100vw - 24px));
   pointer-events: none;
 }
+:root:has(.editor .side) .toasts {
+  left: calc(50% - 122px);
+}
+:root:has(.busy) .toasts {
+  bottom: 128px;
+}
 .toast {
   display: flex;
   align-items: center;
@@ -592,7 +598,10 @@ dialog::backdrop {
   }
   .slider-num {
     height: 26px;
+    /* Phones zoom the page into smaller fields, so the size is real and only its look is reduced. */
     font-size: 16px;
+    transform: scale(0.84);
+    transform-origin: right center;
   }
   .input,
   .select {

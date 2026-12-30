@@ -13,7 +13,7 @@ import { IconButton, Segments } from '../ui/kit';
 
 export function Stage() {
   const host = useRef<HTMLCanvasElement>(null);
-  const { stage, view, busy } = useEditor();
+  const { stage, view, busy, preview } = useEditor();
   const doc = useDoc();
   useEffect(() => {
     const c = new CanvasController(host.current!);
@@ -29,6 +29,12 @@ export function Stage() {
       <canvas ref={host} tabIndex={0} role="img" aria-label={label} data-testid="canvas" />
       {stage === 'scan' && doc.scan && view.scanView === 'photo' && <Corners />}
       {view.compare !== 'off' && doc.scan && stage !== 'scan' && <Compare />}
+      {!busy && stage === 'scan' && doc.scan && view.scanView === 'page' && !preview && (
+        <div className="busy" role="status">
+          <span>Straightening the page</span>
+          <progress aria-label="Progress" />
+        </div>
+      )}
       {busy && (
         <div className="busy" role="status">
           <span>{busy.label}</span>

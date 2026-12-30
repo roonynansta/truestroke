@@ -109,7 +109,7 @@ export function Home() {
         <Demo />
         <section>
           <h2 className="group">Sample drawings</h2>
-          <ul className="shelf">
+          <ul className="shelf samples">
             {SAMPLES.map((s) => (
               <li key={s.file} className="piece">
                 <button className="piece-open" aria-label={`Open sample: ${s.title}`} onClick={() => void openSample(s.file, s.title)}>
@@ -376,7 +376,7 @@ function Demo() {
         <h2>From shaky pencil to strokes you can edit</h2>
         <p>
           This is a sample, not your work. The right side was traced
-          {result ? ` just now on this device, in ${(result.ms / 1000).toFixed(1)} seconds` : ' on this device'}.
+          {result ? ` just now on this device${result.ms < 3000 ? `, in ${(result.ms / 1000).toFixed(1)} seconds` : ''}` : ' on this device'}.
         </p>
         <p>It follows the drawn lines and never invents new ones.</p>
         <button className="btn" onClick={() => void openSample(DEMO.file, DEMO.title)}>

@@ -319,7 +319,7 @@ export function Tooltips() {
       setSide(rail ? 'right' : 'middle');
     };
     const over = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) return;
       const el = (e.target as Element).closest?.('[data-tip]') ?? null;
       if (el === target) return;
       target = el;

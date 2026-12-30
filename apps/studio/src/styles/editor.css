@@ -374,8 +374,8 @@ button.save-state:hover {
   grid-area: side;
   position: relative;
   width: var(--side-w, 292px);
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   border-left: 1px solid var(--border);
   background: var(--panel);
   min-height: 0;
@@ -396,6 +396,7 @@ button.save-state:hover {
   outline: none;
 }
 .panel {
+  flex: 1 1 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
@@ -537,17 +538,43 @@ button.save-state:hover {
   outline-offset: 1px;
 }
 
+/* Phone: names of the sheets of controls */
+.sheet-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 6px;
+}
+.sheet-tabs button.tab {
+  height: 100%;
+  padding: 0 12px;
+  font-weight: 560;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.sheet-tabs button.tab[aria-selected='true'] {
+  color: var(--text);
+  box-shadow: 0 -2px 0 var(--accent) inset;
+}
+.sheet-tabs .icon-btn {
+  margin-left: auto;
+}
+
 /* Layers */
 .layers {
+  flex: none;
   border-top: 1px solid var(--border-strong);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   max-height: 46%;
   min-height: 0;
 }
 .layers-head {
   display: flex;
   align-items: center;
+  flex: none;
   height: 34px;
   padding: 0 6px 0 14px;
   font-weight: 580;
@@ -557,6 +584,8 @@ button.save-state:hover {
   flex: 1;
 }
 .layer-list {
+  flex: 0 1 auto;
+  min-height: 0;
   overflow: auto;
   padding: 0 6px;
 }
@@ -618,6 +647,7 @@ button.save-state:hover {
   opacity: 1;
 }
 .layers-foot {
+  flex: none;
   padding: 6px 14px 8px;
   border-top: 1px solid var(--border);
 }
@@ -709,19 +739,14 @@ button.save-state:hover {
   display: none;
 }
 
-/* Tablet: the inspector lies over the canvas so the drawing keeps the room */
+/* Tablet: a narrower inspector, and the steps give way to the buttons on the right */
 @media (max-width: 1080px) {
-  .editor {
-    grid-template-columns: auto minmax(0, 1fr) 0;
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 16px;
   }
   .side {
-    position: absolute;
-    right: 0;
-    top: 44px;
-    bottom: 26px;
-    width: min(300px, 80vw);
-    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.25);
-    z-index: 5;
+    width: 272px;
   }
   .side-grip {
     display: none;
@@ -816,36 +841,14 @@ button.save-state:hover {
     padding: 0;
   }
   .side {
-    position: relative;
-    top: auto;
-    bottom: auto;
     width: 100%;
     max-height: 42dvh;
     border-left: 0;
     border-top: 1px solid var(--border-strong);
-    box-shadow: none;
-    grid-template-rows: auto minmax(0, 1fr);
   }
-  .sheet-tabs {
-    display: flex;
-    align-items: center;
-    height: 38px;
-    border-bottom: 1px solid var(--border);
-    padding: 0 6px;
-  }
-  .sheet-tabs button.tab {
-    height: 100%;
-    padding: 0 12px;
-    font-weight: 560;
-    color: var(--muted);
-    font-size: var(--t-sm);
-  }
-  .sheet-tabs button.tab[aria-selected='true'] {
-    color: var(--text);
-    box-shadow: 0 -2px 0 var(--accent) inset;
-  }
-  .sheet-tabs .icon-btn {
-    margin-left: auto;
+  .panel,
+  .layers {
+    flex: 0 1 auto;
   }
   .panel-foot {
     grid-auto-flow: column;
@@ -875,8 +878,10 @@ button.save-state:hover {
   .status {
     display: none;
   }
-  .toasts {
-    bottom: 64px;
+  :root:has(.editor) .toasts {
+    left: 50%;
+    top: 96px;
+    bottom: auto;
   }
   .stage-tab {
     flex-wrap: wrap;
@@ -884,8 +889,7 @@ button.save-state:hover {
   }
 }
 @media (min-width: 721px) {
-  .steps-row,
-  .sheet-tabs {
+  .steps-row {
     display: none;
   }
 }
@@ -921,13 +925,33 @@ button.save-state:hover {
     margin: 3px 0;
   }
   .side {
-    position: relative;
-    top: 0;
-    bottom: 0;
     width: 270px;
     max-height: none;
+    border-top: 0;
     border-left: 1px solid var(--border);
-    box-shadow: none;
+  }
+  .side[data-folded] {
+    width: 46px;
+  }
+  .side[data-folded] .tab {
+    display: none;
+  }
+  .sheet-tabs .icon-btn svg {
+    rotate: -90deg;
+  }
+  .panel,
+  .layers {
+    flex: 1 1 0;
+  }
+  .panel-foot {
+    grid-auto-flow: row;
+    padding: 7px 10px;
+  }
+  :root:has(.editor) .toasts {
+    left: calc(50% - 110px);
+    top: 50px;
+    bottom: auto;
+    width: min(460px, calc(100vw - 340px));
   }
   .status {
     display: none;

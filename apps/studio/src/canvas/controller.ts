@@ -77,6 +77,8 @@ export class CanvasController {
   private stops: (() => void)[] = [];
   private sceneKey = '';
   private penSeen = false;
+  /** Where the last fit left the view. While it is still there, a new size fits again. */
+  private fitted: { zoom: number; x: number; y: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
@@ -140,7 +142,9 @@ export class CanvasController {
     const box = this.canvas.parentElement!.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const v = useViewport.getState(),
-      first = !v.width || !this.sceneKey;
+      first = !v.width || !this.sceneKey,
+      f = this.fitted,
+      untouched = !!f && v.zoom === f.zoom && v.x === f.x && v.y === f.y;
     this.dpr = Math.min(3, devicePixelRatio || 1);
     this.canvas.width = Math.round(box.width * this.dpr);
     this.canvas.height = Math.round(box.height * this.dpr);
@@ -149,6 +153,7 @@ export class CanvasController {
     // Keep the centre of attention in the centre when panels open or the device turns.
     useViewport.setState({ width: box.width, height: box.height, x: v.x + (box.width - v.width) / 2, y: v.y + (box.height - v.height) / 2 });
     if (first) this.sceneChanged(true);
+    else if (untouched) this.fit();
     this.paint();
   }
 
@@ -175,7 +180,9 @@ export class CanvasController {
       MAX_ZOOM,
       Math.max(MIN_ZOOM, Math.min((v.width * side - pad * 2) / Math.max(r.width, 1), (v.height - pad * 2) / Math.max(r.height, 1))),
     );
-    useViewport.setState({ zoom, x: v.width / 2 - (r.x + r.width / 2) * zoom, y: v.height / 2 - (r.y + r.height / 2) * zoom });
+    const at = { zoom, x: v.width / 2 - (r.x + r.width / 2) * zoom, y: v.height / 2 - (r.y + r.height / 2) * zoom };
+    this.fitted = region ? null : at;
+    useViewport.setState(at);
     this.paint();
   };
   fitSelection = (): void => this.fit(selectionBox());

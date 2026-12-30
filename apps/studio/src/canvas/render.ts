@@ -202,11 +202,14 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
   world();
   artboard(ctx, d, paper, v.zoom);
   const underlay = () => {
-    if (s.view.reference === 'off' || !d.scan?.straightAsset) return;
-    const src = assetBitmap(s.view.reference === 'blue' ? d.scan.preparedAsset! : d.scan.straightAsset);
+    // With nothing traced, the picture itself is what there is to look at.
+    const bare = s.stage === 'lines' && !!d.scan?.stats?.flooded;
+    if ((s.view.reference === 'off' && !bare) || !d.scan?.straightAsset) return;
+    const blue = s.view.reference === 'blue' && !bare,
+      src = assetBitmap(blue ? d.scan.preparedAsset! : d.scan.straightAsset);
     if (!src) return;
-    ctx.globalAlpha = s.view.referenceOpacity;
-    ctx.drawImage(s.view.reference === 'blue' ? blueprint(src, paperOf(d.scan)) : src, 0, 0, d.width, d.height);
+    ctx.globalAlpha = bare ? 1 : s.view.referenceOpacity;
+    ctx.drawImage(blue ? blueprint(src, paperOf(d.scan)) : src, 0, 0, d.width, d.height);
   };
   if (compare === 'moved' && d.scan) {
     const l = layerByRole(d, 'refined') as VectorLayer | undefined;

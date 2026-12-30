@@ -26,6 +26,7 @@ async function tour(page: Page, tag: string, all: boolean) {
   await page.waitForTimeout(500);
   await shot('05-scan-photo');
   await page.getByText('Corrected page').click();
+  await expect(page.getByText('Straightening the page')).toBeHidden({ timeout: 30_000 });
   await shot('06-scan-page');
   await trace(page);
   await shot('07-lines');
