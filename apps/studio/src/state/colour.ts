@@ -2,6 +2,7 @@ import type { FillStyle, LightState, Regions, TrueStrokeDocument, VectorLayer, V
 import {
   defaultLight,
   findRegions,
+  tidyRegions,
   fillStyle,
   layerByRole,
   lineEnds,
@@ -34,15 +35,15 @@ export const gapFor = (d: TrueStrokeDocument): number => get().tools.gap ?? Math
 /** The layers whose lines hold the colour in. */
 const lineLayers = (d: TrueStrokeDocument) => d.layers.filter((l) => l.visible && l.role !== 'colour' && (l.type === 'vector' || !l.role));
 
-let known: { parts: unknown[]; map: Promise<Regions> } | null = null;
+let known: { parts: unknown[]; map: Promise<Regions>; whole: () => Promise<Regions> } | null = null;
 
 /** The areas of the drawing as it is now. Worked out once and kept until a line or the gap setting changes. */
-export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; k: number } {
+export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; whole: () => Promise<Regions>; k: number } {
   const k = Math.min(1, SIDE / Math.max(d.width, d.height)),
     lines = lineLayers(d),
     gap = gapFor(d),
     parts = [d.width, d.height, gap, ...lines.map((l) => (l.type === 'vector' ? l.objects : l.marks)), ...lines.map((l) => l.id)];
-  if (known && known.parts.length === parts.length && known.parts.every((p, i) => p === parts[i])) return { map: known.map, k };
+  if (known && known.parts.length === parts.length && known.parts.every((p, i) => p === parts[i])) return { map: known.map, whole: known.whole, k };
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(d.width * k));
   c.height = Math.max(1, Math.round(d.height * k));
@@ -60,9 +61,14 @@ export function areas(d: TrueStrokeDocument): { map: Promise<Regions>; k: number
     ),
     job = { ink, width: c.width, height: c.height, ends, gap: gap * k };
   // Without a worker (it can run out of memory on small phones) the page does it itself.
-  const map = paintEngine.run('areas', job).catch(() => findRegions(ink, c.width, c.height, ends, gap * k));
-  known = { parts, map };
-  return { map, k };
+  const find = (wide: number) =>
+      paintEngine.run('areas', { ...job, gap: job.gap * wide }).catch(() => findRegions(ink, c.width, c.height, ends, job.gap * wide)),
+    map = find(1);
+  let all: Promise<Regions> | null = null;
+  // For colouring everything at once: open shapes such as a body without feet closed as well, shading taken together.
+  const whole = () => (all ??= Promise.all([map, find(3.3)]).then(([r, wide]) => tidyRegions(r, wide)));
+  known = { parts, map, whole };
+  return { map, whole, k };
 }
 
 /**

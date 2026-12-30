@@ -36,7 +36,7 @@ Zustand stores: `app` (settings, dialogs, messages), `editor` (document, history
 
 ## Storage
 
-IndexedDB through Dexie holds two tables: projects, and their pictures. The original upload is stored byte for byte. Saving is delayed a moment after each edit and forced when the page is hidden.
+IndexedDB through Dexie holds three tables: projects, their pictures, and template files added on this device. The original upload is stored byte for byte. Saving is delayed a moment after each edit and forced when the page is hidden.
 
 ## Offline
 

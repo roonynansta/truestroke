@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0 - not released yet
+
+**Curves**
+
+- Wobbles of any length are ironed out, while corners and the shape you drew stay
+- Loose ends run on to the line they were heading for, tails that stick out past a line are trimmed, and almost closed shapes close
+- One slider, **Smoothness**, instead of a page of them; the rest is under Fine control
+
+**Colouring like a game logo**
+
+- Colour the whole drawing in one tap, in six colour sets
+- Glossy, Carved, Metal and Sunk in: fades, highlights, bevels and inner shade that follow each shape
+- Thick double edge with depth around the whole drawing, also in SVG, PNG and PDF
+- Patterns are still there, folded away
+
+**On a phone**
+
+- An easy view with three steps: Clean, Colour, Finish. Every tool is one tap away under **All tools**
+
+**Templates**
+
+- Every template is now one small file, with a guide, clear error messages and a checker, so anyone can add one
+- Add a template file in the app, or save a page as a template
+- All 13 templates have the new look
+
 ## 1.1.0 - not released yet
 
 **New**

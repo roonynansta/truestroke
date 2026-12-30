@@ -9,6 +9,7 @@ import {
   layerByRole,
   letterDepth,
   logoLook,
+  looseLines,
   median,
   objectBounds,
   rectPath,
@@ -53,8 +54,8 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
   const theme = LOGO_THEMES.find((t) => t.id === id),
     start = currentDoc();
   if (!theme || !start) return false;
-  const { map, k } = areas(start),
-    r = await map,
+  const { whole, k } = areas(start),
+    r = await whole(),
     d = currentDoc();
   if (!d || d.id !== start.id) return false;
   const look = logoLook(r, theme, d, 1 / k),
@@ -99,11 +100,16 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
           }
         : l,
     );
-    const edged = { ...look.edge };
+    const edged = { ...look.edge },
+      loose = looseLines(
+        r,
+        layers.filter(inkLayer).flatMap((l) => l.objects.filter(isInk)),
+        k,
+      );
     if (look.areas.length) {
       const have = layers.find((l) => l.role === 'colour') as VectorLayer | undefined,
         kept = (have?.objects ?? []).filter((o) => o.origin !== 'fill');
-      const layer: VectorLayer = { ...(have ?? vectorLayer('Colour', { role: 'colour' })), objects: [...painted, ...kept], edge: edged };
+      const layer: VectorLayer = { ...(have ?? vectorLayer('Colour', { role: 'colour' })), objects: [...loose, ...painted, ...kept], edge: edged };
       if (have) layers = layers.map((l) => (l === have ? layer : l));
       else {
         const at = layers.findIndex((l) => l.type === 'vector');

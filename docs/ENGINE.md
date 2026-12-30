@@ -44,17 +44,19 @@ A picture is looked at once when it is imported, before anything is traced.
 
 **When it cannot be right.** If more than 45% of the page would become ink, nothing is traced. The Lines step says so and offers the likely fixes, or tracing it anyway.
 
-### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/bezier.ts`)
+### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/fair.ts`, `stroke/ends.ts`, `stroke/bezier.ts`)
 
 This is the part that must not redraw your art.
 
-1. **Corners are found first,** at two distances, and are never moved or rounded.
-2. **Tremor is told apart from shape.** A tremor swings to both sides of the line within a short distance. A deliberate bend leans one way. Smoothing is applied only where the first is true, and it follows curvature, so a circle does not shrink.
-3. **Movement is capped.** No point may move further than _Furthest move_.
-4. **The result is checked.** If the enclosed area or the overall size of a line changed by more than 3%, the correction of that line is reduced until it has not.
-5. **Curves are fitted** (Schneider's method) with as few points as the tolerance allows. Thickness is carried along.
+1. **Corners are found first.** Sharp ones by the turn within a short distance, blunt ones by fitting a curve to each side of a point and comparing the directions in which the two arrive. The line is taken apart there, so a corner is never rounded.
+2. **Between corners, the line becomes a stiff strip.** Picture a thin strip of metal held near the traced points: it bends evenly and has no room for a wobble, however long the wobble is. In numbers, the result is the curve with the least change in curvature that still stays near the points.
+3. **Where the strip would leave your line, it is made softer.** The line has a band around it, set by _Smoothness_ and narrower for small shapes. Wherever the strip strays out of the band, it is softened there until it follows your line again. That is how a wobble goes and a bend stays.
+4. **Movement is capped.** No point may move further than _Furthest move_.
+5. **The result is checked.** If the enclosed area or the overall size of a line changed by more than 3%, the correction of that line is reduced until it has not.
+6. **Line ends are tidied.** An end that stops just short of a line it points at runs on to it. A tail that sticks out beyond a crossing goes. Two ends of an almost closed shape meet. _Tidy line ends_ switches this off.
+7. **Curves are fitted** (Schneider's method) with as few points as the tolerance allows. Thickness is carried along.
 
-_Correction strength_ 0 keeps the traced line, apart from pixel stair-steps.
+_Smoothness_ 0 keeps the traced line, apart from pixel stair-steps.
 
 ### 6. Breaks in lines (`stroke/gaps.ts`)
 
@@ -129,25 +131,25 @@ Two real phone photos of red pen on ruled notebook paper, with shadows and a kne
 
 ### Refining them
 
-Mean distance between the result and the curve that was intended before tremor was added:
+Mean distance between the result and the curve that was intended before tremor was added, and the number of points left to edit:
 
-| Drawing            | Traced           | Strength 25     | Strength 50     | Strength 75     | Strength 100    |
+| Drawing            | Traced           | Smoothness 25   | 50              | 75              | 100             |
 | ------------------ | ---------------- | --------------- | --------------- | --------------- | --------------- |
-| Asymmetric head    | 0.66 px, 164 pts | 0.63 px, 96 pts | 0.57 px, 56 pts | 0.51 px, 30 pts | 0.49 px, 25 pts |
-| Variable thickness | 0.43 px, 161 pts | 0.42 px, 66 pts | 0.42 px, 35 pts | 0.39 px, 30 pts | 0.41 px, 27 pts |
+| Asymmetric head    | 0.66 px, 163 pts | 0.42 px, 19 pts | 0.56 px, 16 pts | 0.73 px, 13 pts | 1.38 px, 13 pts |
+| Variable thickness | 0.43 px, 165 pts | 0.46 px, 29 pts | 0.81 px, 25 pts | 1.01 px, 21 pts | 1.09 px, 20 pts |
 
-The gain in distance is modest, about a quarter at best. The larger change is in smoothness and in how few points are left to edit.
+Version 1.2 chooses calm curves over the last half pixel. From 50 up, its lines lie a little further from the intended curve than those of 1.1 did (0.57 and 0.42 px at 50), and they are visibly free of waves, which 1.1 could not do at any setting. People see a wave of two pixels in a long curve at once, and a shift of half a pixel not at all.
 
 ### Time
 
-Median of three runs on the cat drawing, in Node 22 on a shared 4-core 2.3 GHz Xeon cloud machine without a GPU. Decoding the file, drawing and storage are not included, and a phone will be slower.
+Median of three runs on the cat drawing, in Node 22 on a shared 4-core 2.1 GHz Xeon cloud machine without a GPU. Decoding the file, drawing and storage are not included, and a phone will be slower.
 
 | Photo       | Straighten and light |  Lines | Refine |  Total |
 | ----------- | -------------------: | -----: | -----: | -----: |
-| 512 x 512   |               0.13 s | 0.67 s | 0.03 s | 0.84 s |
-| 1024 x 1024 |               0.37 s |  1.5 s | 0.06 s |  1.9 s |
-| 2048 x 2048 |                1.3 s |  2.6 s | 0.06 s |  4.0 s |
-| 4000 x 3000 |                3.7 s |  6.7 s | 0.05 s | 10.5 s |
+| 512 x 512   |               0.14 s | 0.62 s | 0.05 s | 0.81 s |
+| 1024 x 1024 |               0.42 s |  1.7 s | 0.08 s |  2.2 s |
+| 2048 x 2048 |                1.6 s |  3.2 s | 0.10 s |  4.9 s |
+| 4000 x 3000 |                4.3 s |  8.2 s | 0.12 s | 12.7 s |
 
 In a real browser it takes longer, because the file is also decoded and the results are stored: 9.9 s for 2048 x 2048, in Chromium on GitHub's Linux machine. `npm run test:speed` measures it.
 
@@ -162,12 +164,22 @@ The app works at 2400 px on the long side unless told otherwise, and runs all of
 - **Shading and washes.** The engine looks for lines. Soft tone becomes patches, broken bits or nothing.
 - **Dense scribbles.** Where strokes merge into one dark area there is no line left to find, and the area becomes a filled shape.
 - **Passes over the same line.** They are blended or kept apart by distance alone. The engine cannot know which pass was meant.
+- **Smoothing has no idea what you meant.** A small deliberate dent in a long curve can go with the wobbles. Lower _Smoothness_, or restore that line with _Back to the traced line_.
 - **Shallow crossings.** Two lines that cross at a very small angle share pixels for a long way and can swap at the end.
-- **Tremor as large as the drawing's details.** At high strength, small deliberate bumps can be read as tremor. Raise _Keep small shapes_, or restore single strokes with _Back to the traced line_.
 - **Ruled paper** is recognised by even spacing. A stroke drawn exactly along a rule can lose its pale parts, and short bits may be left where the paper folds. Dotted paper, stamps and stains are traced like ink.
 - **Hard shadow edges** can be read as a faint line.
 - **Very faint yellow** gets lost in dim photos, because blue light, which shows it, is the noisiest part of a photo.
 - **Page detection** needs contrast between paper and table. White paper on a white desk needs its corners set by hand.
+
+## Colour (`fill/regions.ts`, `fill/tidy.ts`, `fill/look.ts`, `fill/logo.ts`, `fill/paint.ts`)
+
+**Areas** are what a bucket would fill, with small gaps bridged. For colouring a whole drawing, shapes that only close across wider gaps are taken in where nothing else is, and flocks of small cells, as shading makes them, count as one area.
+
+**What an area is** follows from measurements: islands of like height in a row are letters; the ground they stand on is a banner; what touches its ends is a tail; a long band around other areas is a frame; the largest area inside a frame is the view; an area nearly as large as the circle in it is round. A colour set has a pair of tones for each.
+
+**The logo look** is worked out from two values at each pixel: how far it is from the outline, and which way the outline faces there. Light comes from above, so edges that face up get light and a crisp highlight, and edges that face down get shade with a thin bounce of light. Distances are measured to the outline itself, not to whole pixels, or highlights would run in steps.
+
+It is all arithmetic on your own shapes. Nothing is added that is not an area in your drawing.
 
 ## Why there is no OpenCV
 

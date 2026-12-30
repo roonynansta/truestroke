@@ -4,9 +4,23 @@ What to do after the lines are clean. Everything here runs on your own device, a
 
 ## Colour a drawing
 
-1. Open the **Colour** step, or take the **bucket** (`F`) in Draw.
-2. Pick a material: flat colour, a fade, shiny or brushed metal, wood, stone, brick, grass, a football pitch, cloth, leather, scales, comic dots, stripes, checks, camo, crayon, water paint, ice, lava or a night sky. Each can be recoloured, scaled and turned.
-3. Tap inside an area. _Fill every empty area_ does the rest in one go.
+**In one tap.** In the **Colour** step, pick a colour set: Blaze, Candy, Ocean, Jungle, Royal or Castle. TrueStroke looks at your closed shapes and works out what they are likely to be (letters, a ribbon and its tails, a frame, the view inside it, a sun, everything else), and gives each a colour that fits. Lines get darker and thicker, the whole drawing gets a thick double edge with some depth, and a background goes behind it. It is one step, so one undo takes it back.
+
+Nothing is drawn for you. The colours follow your own lines, and what a shape is gets worked out by measuring, not by an AI. When it guesses wrong, tap that part and pick another colour.
+
+- Shapes that stay a little open, such as a body without feet, are closed for the colour only. Your lines stay as they are.
+- Shading and the veins of a leaf count as one area.
+- After you change the lines, **Colour again** fits the colours to them and keeps the ones you chose yourself.
+
+**Part by part.** Take the **bucket** (`F`), choose a look and tap inside an area. _Fill every empty area_ does the rest in one go.
+
+| Look     | What it does                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Glossy   | A fade, light along the upper edges with a crisp highlight, shade below                          |
+| Carved   | A straight bevel, like cut wood or stone                                                         |
+| Metal    | A bright fade with a dark band across the middle                                                 |
+| Sunk in  | Shade falls in from the edges, for the ground behind a picture                                   |
+| Patterns | Flat, fades, brushed metal, wood, stone, brick, grass and others, folded away under **Patterns** |
 
 Colour goes on a layer of its own under your lines and reaches beneath them, so no white rim is left along a line. Small breaks in the lines are bridged; _Close gaps up to_ sets how wide.
 
@@ -42,3 +56,9 @@ Pick a set of colours, or keep the designed one. Then:
 The marks for the running time, the rounded corners of an icon and the dashed places are never exported.
 
 All templates, materials and shapes were drawn for TrueStroke. The lettering uses open fonts; see [Third-party software](THIRD_PARTY.md).
+
+## Add a template of your own
+
+Every template is one small file. **More, Save page as template** turns the open page into one. **Add a template file**, at the bottom of the template list, puts a file from someone else among the others on your device; if something in it is wrong, the app says which part and what to change.
+
+The [template guide](../templates/README.md) explains the format and how to offer a template to everyone.

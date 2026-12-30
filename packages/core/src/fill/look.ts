@@ -305,8 +305,15 @@ export function readAreas(r: Regions): Area[] {
     whole = Math.max(1, (all.x1 - all.x0) * (all.y1 - all.y0));
   const atRim = (id: number) => [...near[id]!].some(([q, c]) => outside(q) && c > deep[id]! * 1.5);
   const long = (id: number) => size[id]! / (4 * deep[id]! * deep[id]! || 1);
+  /** A frame has a picture in it; a letter that bends round a little space has not. */
+  const holds = (id: number) => {
+    const q = box[id]!;
+    let s = 0;
+    for (const o of ids) if (o !== id && midX(o) > q.x0 && midX(o) < q.x1 && midY(o) > q.y0 && midY(o) < q.y1) s += size[o]!;
+    return s > size[id]! * 0.5;
+  };
   const frame = ids
-    .filter((id) => !role.has(id) && atRim(id) && long(id) > 5 && (wide(id) * high(id) > whole * 0.25 || size[id]! / (wide(id) * high(id)) < 0.4))
+    .filter((id) => !role.has(id) && holds(id) && atRim(id) && long(id) > 5 && (wide(id) * high(id) > whole * 0.25 || size[id]! / (wide(id) * high(id)) < 0.4))
     .sort((a, b) => size[b]! - size[a]!)[0];
   if (frame) {
     role.set(frame, 'frame');
@@ -314,7 +321,8 @@ export function readAreas(r: Regions): Area[] {
   }
   const open = ids.filter((id) => !role.has(id));
   const back = open.filter((id) => wide(id) * high(id) > whole * 0.12).sort((a, b) => wide(b) * high(b) - wide(a) * high(a))[0];
-  if (back && open.length > 1) role.set(back, 'back');
+  // Only a frame makes the ground behind the picture a view; without one the largest shape is the thing itself.
+  if (back && frame && open.length > 1) role.set(back, 'back');
   for (const id of open) if (!role.has(id) && size[id]! / (Math.PI * deep[id]! * deep[id]!) < 1.45) role.set(id, 'round');
 
   const count = new Map<AreaRole, number>(),

@@ -150,6 +150,8 @@ describe('paper detection', () => {
   });
   it('says so when there is no sheet to find', () => {
     expect(detectPaper(createRaster(300, 300, [240, 240, 240, 255]))).toBeNull();
+    // A page that fills the picture, half in the shade of a wall.
+    expect(detectPaper(paint(createRaster(500, 500), (x, y) => (x + y * 0.6 < 520 ? [240, 238, 230] : [140, 138, 130])))).toBeNull();
     expect(
       detectPaper(
         paint(createRaster(300, 300), (x, y) => {

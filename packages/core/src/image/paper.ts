@@ -34,6 +34,7 @@ export function detectPaper(src: Raster): PaperDetection | null {
     if (share < 0.12) continue;
     const touching = quad.filter((p) => p.x < 3 || p.y < 3 || p.x > w - 4 || p.y > h - 4).length;
     if (share > 0.96 || (touching === 4 && share > 0.9)) continue;
+    if (isShadow(quad, w, h)) continue;
     const fill = clamp(region.filled / area, 0, 1);
     const hullFit = clamp(polygonArea(hull) / area, 0, 1);
     let square = 1;
@@ -48,6 +49,27 @@ export function detectPaper(src: Raster): PaperDetection | null {
       best = { confidence, quad: inset(quad, 0.012).map((p) => ({ x: clamp(p.x * scale, 0, src.width), y: clamp(p.y * scale, 0, src.height) })) as Quad };
   }
   return best;
+}
+
+/**
+ * A page that fills the picture, with a hard shadow across one corner, also looks like a bright form with four sides. But
+ * three of them are the picture's own, and the fourth runs askew: straightening to it would squash the drawing.
+ */
+function isShadow(quad: Quad, w: number, h: number): boolean {
+  const side = quad.map((a, i) => {
+    const b = quad[(i + 1) % 4]!,
+      both = (f: (p: Point) => boolean) => f(a) && f(b);
+    return {
+      rim: both((p) => p.x < 6) || both((p) => p.y < 6) || both((p) => p.x > w - 7) || both((p) => p.y > h - 7),
+      x: b.x - a.x,
+      y: b.y - a.y,
+    };
+  });
+  const inner = side.findIndex((s) => !s.rim);
+  if (side.filter((s) => s.rim).length !== 3) return false;
+  const a = side[inner]!,
+    b = side[(inner + 2) % 4]!;
+  return angleBetween(a.x, a.y, -b.x, -b.y) > 0.26;
 }
 
 /**
