@@ -14,7 +14,8 @@ export interface PrintedLines {
   /** Light taken away by the printing ink. */
   color: Rgb;
 }
-const STEP = 4;
+export const RULE_STEP = 4;
+const STEP = RULE_STEP;
 
 function halve(src: Gray): Gray {
   const w = src.width >> 1,
@@ -149,6 +150,11 @@ const middle = (c: Chain, strips: number) => {
   return c.pos[i]! + slope * (strips / 2 - c.strip[i]!);
 };
 
+const spacing = (list: Chain[], strips: number): number => {
+  const at = list.map((c) => middle(c, strips)).sort((a, b) => a - b);
+  return median(at.slice(1).map((q, i) => q - at[i]!));
+};
+
 /** Picks the chains that repeat at an even distance, as printing does and drawings do not. */
 function evenlySpaced(chains: Chain[], strips: number, unit: number, need: number): Chain[] {
   let list = chains.map((c) => ({ c, m: middle(c, strips) })).sort((a, b) => a.m - b.m);
@@ -255,6 +261,20 @@ export function findPrintedLines(ink: Gray, channels: InkChannels, unit: number,
   const long = (k: number, share: number) => seen[k]!.chains.filter((c) => spanOf(c) >= seen[k]!.strips * share && c.strip.length >= spanOf(c) * 0.55);
   const families = [0, 1].map((k) => evenlySpaced(long(k, sure ? 0.55 : 0.4), seen[k]!.strips, unit, sure ? 5 : 3));
   if (!families[0]!.length && !families[1]!.length) return null;
+  // Squares are as wide as they are high, so one set of lines says what the other should be like, however much of it
+  // the drawing hides.
+  for (const k of [0, 1]) {
+    const have = families[1 - k]!;
+    if (families[k]!.length || have.length < 5) continue;
+    const side = spacing(have, seen[1 - k]!.strips);
+    for (const share of [0.4, 0.25]) {
+      const guess = evenlySpaced(long(k, share), seen[k]!.strips, unit, 4);
+      if (guess.length && Math.abs(spacing(guess, seen[k]!.strips) / side - 1) < 0.25) {
+        families[k] = guess;
+        break;
+      }
+    }
+  }
   const lines: PrintedLine[] = [];
   families.forEach((f, k) => {
     // Beside a set of rules, one or two lines right down the page the other way are margins.

@@ -17,7 +17,7 @@ import { lineEvidence } from './evidence';
 import type { InkThresholds } from './mask';
 import { components, dilate, distanceTransform, fillPinholes, hysteresis, removeSpecks } from './mask';
 import type { PrintedLines } from './rules';
-import { beyondRules, findPrintedLines, removePrintedLines } from './rules';
+import { beyondRules, findPrintedLines, removePrintedLines, RULE_STEP } from './rules';
 import { skeletonize } from './skeleton';
 import { findSurroundings } from './surroundings';
 import type { RawPath, TraceStats } from './trace';
@@ -196,6 +196,7 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
   }
   let printed: PrintedLines | null = null;
   let touched: Uint8Array | null = null;
+  let rules: RuleMap | null = null;
   if (p.printed !== 'keep') {
     progress('Looking for printed lines', 0.12);
     printed = findPrintedLines(ink, channels, unit, p.printed === 'auto');
@@ -204,6 +205,7 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
         off ??= new Uint8Array(w * h);
         beyondRules(ink, printed, unit, off);
       }
+      rules = mapRules(ink, printed, unit);
       // Its colour spreads a little further than the line itself.
       touched = dilate(removePrintedLines(channels, printed, unit), w, h, Math.max(2, Math.round(3 * unit)));
       if (off) for (const c of channels.planes) for (let i = 0; i < c.length; i++) if (off[i]) c[i] = 0;
@@ -265,6 +267,7 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
     const lines = traced.paths
       .filter((r) => !isBlockEdge(r, soft, channels, high))
       .filter((r) => !printed || !touched || !isPrintResidue(r, touched, soft, channels, printed, unit, high))
+      .filter((r) => !rules || !isRulePiece(r, rules, unit))
       .flatMap((r) => splitByPen(r, glow, unit))
       .map((r) => ({ ...r, id: createId('s'), points: r.points.map(round2) }));
     progress('Building editable strokes', 0.8);
@@ -375,6 +378,48 @@ function isPrintResidue(r: RawPath, touched: Uint8Array, ink: Gray, channels: In
   }
   const color = planes.map((q) => median(q)) as [number, number, number];
   return along && length < 90 * unit && inkDistance(inkDirection(color), inkDirection(printed.color)) < 0.16;
+}
+
+/** Where printed lines ran, how strong they were, and the picture before they were taken out. */
+interface RuleMap {
+  ink: Gray;
+  /** 1 along lines that run across the page, 2 along upright ones, 3 where they meet. */
+  near: Uint8Array;
+  usual: number;
+}
+function mapRules(ink: Gray, printed: PrintedLines, unit: number): RuleMap {
+  const { width: w, height: h } = ink,
+    near = new Uint8Array(w * h),
+    r = Math.max(1, Math.round(2.4 * unit)),
+    seen: number[] = [];
+  for (const l of printed.lines)
+    for (let s = 0; s < l.at.length; s++) {
+      const c = Math.round(l.at[s]!);
+      if (!Number.isFinite(c)) continue;
+      const across = l.upright ? w : h,
+        along = l.upright ? h : w;
+      if (c >= 0 && c < across && s % 6 === 0)
+        seen.push(ink.data[l.upright ? Math.min(h - 1, s * RULE_STEP) * w + c : c * w + Math.min(w - 1, s * RULE_STEP)]!);
+      for (let k = Math.max(0, c - r); k <= Math.min(across - 1, c + r); k++)
+        for (let a = s * RULE_STEP; a < Math.min(along, (s + 1) * RULE_STEP); a++) near[l.upright ? a * w + k : k * w + a]! |= l.upright ? 2 : 1;
+    }
+  return { ink, near, usual: median(seen) };
+}
+/** A straight bit of line that lies on a printed one and was no stronger than printing is. */
+function isRulePiece(r: RawPath, { ink, near, usual }: RuleMap, unit: number): boolean {
+  const n = r.points.length / 3,
+    dx = Math.abs(r.points[n * 3 - 3]! - r.points[0]!),
+    dy = Math.abs(r.points[n * 3 - 2]! - r.points[1]!),
+    flag = dx > dy * 5 ? 1 : dy > dx * 5 ? 2 : 0;
+  if (!flag || Math.max(dx, dy) < 4 * unit) return false;
+  let on = 0;
+  const dark: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = clamp(Math.round(r.points[i * 3 + 1]!), 0, ink.height - 1) * ink.width + clamp(Math.round(r.points[i * 3]!), 0, ink.width - 1);
+    if (near[k]! & flag) on++;
+    dark.push(ink.data[k]!);
+  }
+  return on > n * 0.75 && median(dark) < usual * 1.6 + 6;
 }
 
 /** Typical darkness along a traced line. */
