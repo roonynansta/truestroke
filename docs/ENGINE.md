@@ -60,7 +60,7 @@ Two loose ends are joined when they are near, point at each other, have similar 
 
 ## Measurements
 
-On invented logos in one to three colours, the traced shapes cover the same area as the original to 99.6% or better from a clean file and 98.0% or better from a JPEG at quality 80 (`tests/integration/artwork.test.ts` holds them to 99.3% and 97.5%). Tips that fade out below half a pixel end slightly early, and colour gradients are cut into a few flat steps. Chalk on a dark board, in two simulated phone photos, reaches an F1 above 99.
+On invented logos in one to three colours, the traced shapes cover the same area as the original to 99.5% or better from a clean file and 97.8% or better from a JPEG at quality 80 (`tests/integration/artwork.test.ts` holds them to 99.3% and 97.5%). Tips that fade out below half a pixel end slightly early, and colour gradients are cut into a few flat steps. Chalk on a dark board, in two simulated phone photos, reaches an F1 above 99.
 
 Measured with `npm run bench` on the test drawings in `scripts/lib/drawings.ts`, where the true lines are known. **These drawings are computer-made.** Good results on them do not prove that every real photo works.
 

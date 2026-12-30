@@ -72,7 +72,7 @@ Three reviews of about 70 screenshots each, on desktop, tablet and phone sizes a
 
 ## Accuracy
 
-On twelve computer-made drawings, whose true lines are known, the average F1 score is 98.1 out of 100 at default settings. F1 counts both missed and invented lines. The hardest, overlapping passes, scores 94.8. Invented logos match their originals by at least 98%. [The engine](ENGINE.md) has every number.
+On eleven computer-made drawings, whose true lines are known, the average F1 score is 98.1 out of 100 at default settings. F1 counts both missed and invented lines. The hardest, overlapping passes, scores 89.8, because several passes are partly blended into one line. Invented logos match their originals by at least 97.8%. [The engine](ENGINE.md) has every number.
 
 ## Speed
 
