@@ -167,7 +167,10 @@ export async function tapArea(p: { x: number; y: number }): Promise<void> {
     group =
       role && ['letter', 'second', 'frame', 'tail'].includes(role)
         ? now.layers.flatMap((l) => (l.type === 'vector' ? l.objects.filter((q) => q.role === role) : []))
-        : [o];
+        : role === 'rest'
+          ? // Both slopes of a hill, or whatever else was given the same colours.
+            (colourLayer(now)?.objects ?? []).filter((q) => q.role === role && q.color === o.color && q.fill?.color2 === o.fill?.color2)
+          : [o];
   endMerge();
   select(own.has(o.id) && own.size > 1 ? [o.id] : group.map((q) => q.id));
   if (o.fill) setTools({ paint: { ...o.fill, color: o.color } });

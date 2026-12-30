@@ -131,13 +131,14 @@ export async function paperBehind(objects: VectorObject[], page: { width: number
 export async function pourAt(p: { x: number; y: number }): Promise<void> {
   const start = currentDoc();
   if (!start || p.x < 0 || p.y < 0 || p.x >= start.width || p.y >= start.height) return;
-  const { map, k } = areas(start),
+  // The paint of this moment: by the time the areas are known, another may be picked.
+  const look = dress(get().tools.paint),
+    { map, k } = areas(start),
     r = await map,
     d = currentDoc(),
     id = regionAt(r, p.x * k, p.y * k);
   if (!d || d.id !== start.id) return;
-  const look = dress(get().tools.paint),
-    under = fillAt(d, p, true) ?? fillAt(d, p);
+  const under = fillAt(d, p, true) ?? fillAt(d, p);
   // Letters and the parts of a template take paint as a whole, unless the artist's own lines close off an area on top.
   if (under && under.origin !== 'fill' && (under.text || !id || r.open.has(id))) {
     change('Repaint', (q) => updateObjects(q, new Set([under.id]), (o) => ({ ...o, ...look })));
@@ -165,7 +166,8 @@ export async function pourAt(p: { x: number; y: number }): Promise<void> {
 export async function pourAll(): Promise<void> {
   const start = currentDoc();
   if (!start) return;
-  const { map, k } = areas(start),
+  const look = dress(get().tools.paint),
+    { map, k } = areas(start),
     r = await map,
     d = currentDoc();
   if (!d || d.id !== start.id) return;
@@ -178,8 +180,7 @@ export async function pourAll(): Promise<void> {
       if (!inside.has(id) || (x * 7 + y * 13) % 11 === 0) inside.set(id, y * r.width + x);
     }
   for (const [id, i] of inside) if (fillAt(d, { x: ((i % r.width) + 0.5) / k, y: (Math.floor(i / r.width) + 0.5) / k })?.origin === 'fill') taken[id] = 1;
-  const look = dress(get().tools.paint),
-    made: VectorObject[] = [];
+  const made: VectorObject[] = [];
   for (let id = 1; id < r.size.length; id++) {
     if (r.size[id]! < 40 || taken[id] || r.open.has(id)) continue;
     const o = regionObject(r, id, 1 / k, look);

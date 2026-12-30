@@ -161,7 +161,8 @@ export function render(ctx: Ctx, v: Viewport, dpr: number, overlay: Overlay): vo
     return;
   }
 
-  const paper = d.background;
+  // With its background switched off, a coloured logo is saved see-through, and the squares show that.
+  const paper = d.layers.some((l) => l.role === 'backdrop' && !l.visible) ? 'transparent' : d.background;
   const { compare, left, right, split } = s.view;
   if (compare === 'slider' && d.scan) {
     const x = Math.round(v.width * split);

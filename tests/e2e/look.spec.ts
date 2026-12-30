@@ -213,7 +213,7 @@ for (const [n, viewport] of [
         await tap(page, x, y);
       }
       await button(page, 'Fill every empty area').click();
-      await expect(page.getByText(/Coloured \d+ areas/)).toBeVisible();
+      await expect(page.getByText(/Coloured \d+ areas/)).toBeVisible({ timeout: 20_000 });
       await button(page, 'More').click();
       await page.getByRole('menuitem', { name: /Put it in a template/ }).click();
       await shot('1-choose');

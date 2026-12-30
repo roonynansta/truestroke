@@ -78,7 +78,7 @@ const PARTS: Record<AreaRole, string> = {
   rest: 'This part',
 };
 export const partName = (role: AreaRole | undefined, n: number): string =>
-  role && n > 1 ? PARTS[role] : n === 1 && role === 'letter' ? 'One letter' : role ? PARTS[role] : 'This part';
+  role === 'rest' && n > 1 ? 'These parts' : role && n > 1 ? PARTS[role] : n === 1 && role === 'letter' ? 'One letter' : role ? PARTS[role] : 'This part';
 
 /** Colours and look for what was tapped. */
 export function ToneCards({ now, look }: { now: Tones; look: Material }) {
