@@ -554,10 +554,17 @@ export function beyondRules(ink: Gray, printed: PrintedLines, unit: number, off:
       const near = ends.slice(Math.max(0, i - 2), i + 3).filter((e) => e !== null);
       return near.length ? median(near.map(pick)) : NaN;
     });
-  for (const [limits, sign] of [
-    [smooth((e) => e.from), -1],
-    [smooth((e) => e.to), 1],
+  // A page ends for all of its lines at about the same place. Printing that fades from sight stops here for one line and
+  // there for the next, and the drawing goes on past it.
+  const ragged = (pick: (e: { from: number; to: number }) => number) => {
+    const at = ends.flatMap((e) => (e ? [pick(e)] : []));
+    return median(at.slice(1).map((x, i) => Math.abs(x - at[i]!))) > 30 * unit;
+  };
+  for (const [limits, sign, torn] of [
+    [smooth((e) => e.from), -1, ragged((e) => e.from)],
+    [smooth((e) => e.to), 1, ragged((e) => e.to)],
   ] as const) {
+    if (torn) continue;
     const inside = limits.filter((x) => (sign < 0 ? x > rim : x < v.along - rim));
     if (inside.length < limits.length * 0.6) continue;
     for (let c = 0; c < v.across; c++) {

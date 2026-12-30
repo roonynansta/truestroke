@@ -213,7 +213,9 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
       ink = inkStrength(channels);
     }
   }
-  const soft = gaussianBlur(ink, Math.min(6, lerp(0, 2.6, p.blend / 100) * Math.max(0.6, unit)));
+  // Enough to even out the grain, never so much that the eyes of small letters close.
+  const fine = penWidth(ink),
+    soft = gaussianBlur(ink, Math.min(6, lerp(0, 2.6, p.blend / 100) * Math.max(0.6, unit), fine * 0.4));
   progress('Finding lines', 0.25);
   const evidence = lineEvidence(soft, unit);
   const t = chooseThresholds(soft, evidence, p);
@@ -354,6 +356,33 @@ function closeGaps(mask: Uint8Array, w: number, h: number, r: number): void {
   const wide = Uint8Array.from(mask, (v, i) => (v || away[i]! <= r ? 1 : 0)),
     deep = distanceTransform(wide, w, h, false);
   for (let i = 0; i < mask.length; i++) if (deep[i]! > r) mask[i] = 1;
+}
+
+/** The usual width of the plainly visible lines, in pixels, before anything is traced. */
+function penWidth(ink: Gray): number {
+  const { width: w, height: h, data: d } = ink,
+    counts = new Uint32Array(256);
+  for (const v of d) counts[v]!++;
+  let seen = 0;
+  for (let v = 24; v < 256; v++) seen += counts[v]!;
+  // Lines, not paper: the darker half of everything that is ink at all.
+  let clear = 24;
+  for (let n = 0; clear < 255 && n < seen * 0.5; clear++) n += counts[clear]!;
+  const run = (i: number, step: number, limit: number) => {
+    let n = 1;
+    for (let k = 1; k < 40 && d[i + k * step]! > limit; k++) n++;
+    for (let k = 1; k < 40 && d[i - k * step]! > limit; k++) n++;
+    return n;
+  };
+  const found: number[] = [];
+  for (let y = 40; y < h - 40; y += 2)
+    for (let x = 40 + (y % 6); x < w - 40; x += 6) {
+      const i = y * w + x,
+        v = d[i]!;
+      if (v < clear) continue;
+      found.push(Math.min(run(i, 1, v / 2), run(i, w, v / 2), run(i, w + 1, v / 2) * Math.SQRT2, run(i, w - 1, v / 2) * Math.SQRT2));
+    }
+  return found.length > 50 ? median(found) : Infinity;
 }
 
 /** Drops what touches the edge of the surroundings: that is the edge of the page, not a drawn line. */

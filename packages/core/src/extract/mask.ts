@@ -54,12 +54,19 @@ export function hysteresis(ink: Gray, lines: Float32Array, t: InkThresholds, val
   const furrow = (i: number) => {
     if (!valley) return false;
     const v = d[i]!;
-    for (const o of furrows) {
-      const a = d[i - o],
+    for (let k = 0; k < 4; k++) {
+      const o = furrows[k]!,
+        a = d[i - o],
         b = d[i + o];
       if (a === undefined || b === undefined) continue;
       const rim = a < b ? a : b;
-      if (rim - v > 6 && v < rim * 0.82) return true;
+      if (rim - v <= 6 || v >= rim * 0.82) continue;
+      // A thin place in a line is pale too, but it is darker than what lies on either side of the line.
+      const q = furrows[k ^ 1]!,
+        p1 = d[i - q],
+        p2 = d[i + q];
+      if (p1 !== undefined && p2 !== undefined && v - (p1 > p2 ? p1 : p2) > 5) continue;
+      return true;
     }
     return false;
   };
