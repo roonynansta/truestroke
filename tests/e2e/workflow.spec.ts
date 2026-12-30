@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { button, download, drag, draw, expect, importPhoto, refine, setSlider, strokeCount, test, trace } from './kit';
 
 /** The whole point of the product, in one go: scenarios 1, 3 to 13, 17 to 23. */
-test('photo to refined, edited, saved, reopened and exported drawing', async ({ page }) => {
+test('photo to refined, edited, saved, reopened and exported drawing', async ({ page }, info) => {
   await importPhoto(page);
   await expect(page.getByText('Found the edges of the page')).toBeVisible();
   const corner = page.getByTestId('corner-0'),
@@ -80,6 +80,12 @@ test('photo to refined, edited, saved, reopened and exported drawing', async ({ 
   for (let i = 0; i < image.data.length; i += 4) if (image.data[i]! < 90) ink++;
   expect(ink).toBeGreaterThan(2000);
   const svg = readFileSync((await out('SVG')).path, 'utf8');
+  if (info.project.name === 'webkit') {
+    // Kept beside the screenshots, as real files the app wrote.
+    mkdirSync('test-results/look', { recursive: true });
+    writeFileSync('test-results/look/export.svg', svg);
+    copyFileSync(png.path, 'test-results/look/export.png');
+  }
   expect((svg.match(/<path /g) ?? []).length).toBe(total + 1);
   expect(svg).not.toContain('<image');
   expect(svg).toContain('#1f86ad');
