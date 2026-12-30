@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { PaintBucket, Sun } from 'lucide-react';
 import type { Material } from '@truestroke/core';
-import { defaultLight, fillStyle, lightSurface, makeSurface, MATERIALS, rectPath, createObject } from '@truestroke/core';
+import { defaultLight, fillStyle, lightSurface, makeSurface, isLogoLook, MATERIALS, rectPath, createObject } from '@truestroke/core';
 import { deleteSelected, endMerge, selectedObjects, setTools, useDoc, useEditor } from '../state/editor';
 import type { Paint } from '../state/colour';
 import { clearColour, colourLayer, gapFor, paintOf, pourAll, setLight, setPaint, setPour } from '../state/colour';
 import { toCanvas, toScreen, useViewport } from '../canvas/viewport';
 import { Section, Segments, Slider, Switch } from '../ui/kit';
+import { ThemeCards } from './looks';
 import { ColorRow, Panel } from './parts';
 
 /** Bright, ordinary colours that sit well together. */
@@ -45,32 +46,43 @@ function Chip({ id }: { id: Material }) {
   return <canvas ref={ref} width={CHIP} height={CHIP} aria-hidden />;
 }
 
+function Chips({ paint, set, logo }: { paint: Paint; set: (p: Partial<Paint>, key?: string) => void; logo: boolean }) {
+  return (
+    <div className="materials" role="radiogroup" aria-label={logo ? 'Logo look' : 'Pattern'}>
+      {MATERIALS.filter((q) => 'logo' in q === logo).map((q) => (
+        <label key={q.id}>
+          <input
+            type="radio"
+            name="material"
+            checked={paint.material === q.id}
+            onChange={() => {
+              // Between looks the colours stay; a pattern brings its own.
+              const keep = logo && isLogoLook(paint.material) ? { color: paint.color, color2: paint.color2 } : {};
+              set({ ...fillStyle(q.id), ...keep, scale: paint.scale, angle: paint.angle }, 'material');
+              endMerge();
+            }}
+          />
+          <Chip id={q.id} />
+          <span>{q.name}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function PaintControls({ paint, set }: { paint: Paint; set: (p: Partial<Paint>, key?: string) => void }) {
   const m = MATERIALS.find((q) => q.id === paint.material)!;
   return (
     <>
+      <Section title="Look">
+        <Chips paint={paint} set={set} logo />
+      </Section>
       <Section title={m.two ? 'Colours' : 'Colour'}>
         <ColorRow value={paint.color} onChange={(color) => set({ color }, 'color')} colors={PAINTS} name={m.two ? 'First colour' : 'Colour'} />
         {m.two && <ColorRow value={paint.color2} onChange={(color2) => set({ color2 }, 'color2')} colors={PAINTS} name="Second colour" />}
       </Section>
-      <Section title="Texture">
-        <div className="materials" role="radiogroup" aria-label="Texture">
-          {MATERIALS.map((q) => (
-            <label key={q.id}>
-              <input
-                type="radio"
-                name="material"
-                checked={paint.material === q.id}
-                onChange={() => {
-                  set({ ...fillStyle(q.id), scale: paint.scale, angle: paint.angle }, 'material');
-                  endMerge();
-                }}
-              />
-              <Chip id={q.id} />
-              <span>{q.name}</span>
-            </label>
-          ))}
-        </div>
+      <Section title="Patterns" open={false}>
+        <Chips paint={paint} set={set} logo={false} />
       </Section>
       <Section title="Shape it">
         <Slider
@@ -89,7 +101,7 @@ export function PaintControls({ paint, set }: { paint: Paint; set: (p: Partial<P
         />
         {m.id !== 'flat' && (
           <>
-            {m.id !== 'gradient' && m.id !== 'glow' && (
+            {m.id !== 'gradient' && m.id !== 'glow' && !isLogoLook(m.id) && (
               <Slider label="Pattern size, ×" value={paint.scale} min={0.3} max={4} step={0.1} onChange={(scale) => set({ scale }, 'scale')} onEnd={endMerge} />
             )}
             <Slider label="Turn" unit="°" value={paint.angle} min={-180} max={180} step={5} onChange={(angle) => set({ angle }, 'angle')} onEnd={endMerge} />
@@ -154,6 +166,10 @@ export function ColourPanel() {
         </button>
       }
     >
+      <Section title="Colour the whole logo">
+        <ThemeCards />
+        <p className="note">One tap colours every closed area. Then change any part by itself.</p>
+      </Section>
       <Section title="Bucket">
         <Segments
           label="Tapping an area"
@@ -166,7 +182,7 @@ export function ColourPanel() {
         />
         <p className="note">
           {tools.pour
-            ? 'Choose a texture and colours, then tap inside your lines.'
+            ? 'Choose a look and colours, then tap inside your lines.'
             : picked
               ? 'Everything you set here now changes this area.'
               : 'Tap an area that has colour to change it.'}

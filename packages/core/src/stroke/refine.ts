@@ -299,7 +299,17 @@ function correct(s: Samples, calm: Samples, corners: number[], p: RefineParams, 
     // Small forms get a narrow band, so handwriting keeps its loops.
     const band = Math.min(most, Math.max(0.4 * unit, formSize(x, y, step) * lerp(0.09, 0.035, detail)));
     const line = straighten(x, y, Math.min(band, 0.022 * m * step + 2.2 * unit * Math.min(1, strength * 2)));
-    const q = line ?? fairCurve(x, y, step, { band, trust: lerp(6, 40, strength), longest, shortest: Math.max(6 * unit, 4 * step), closed: ring, pinStart: pinStart || !closed, pinEnd: pinEnd || !closed });
+    const q =
+      line ??
+      fairCurve(x, y, step, {
+        band,
+        trust: lerp(6, 40, strength),
+        longest,
+        shortest: Math.max(6 * unit, 4 * step),
+        closed: ring,
+        pinStart: pinStart || !closed,
+        pinEnd: pinEnd || !closed,
+      });
     for (let i = 0; i < m; i++) {
       const j = (a + i) % n;
       outX[j] = q.x[i]!;

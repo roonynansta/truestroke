@@ -21,7 +21,7 @@ import { useApp } from './app';
 import { change, currentDoc, editSelected, endMerge, select, setTools, useEditor } from './editor';
 
 export type Paint = FillStyle & { color: string };
-export const FIRST_PAINT: Paint = fillStyle('gold');
+export const FIRST_PAINT: Paint = fillStyle('glossy');
 
 const get = useEditor.getState,
   set = useEditor.setState;

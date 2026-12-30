@@ -8,7 +8,7 @@ export interface Trim {
   /** A band of one colour around the outside, in document pixels. */
   outline?: { color: string; width: number };
   /** A solid block that runs away from the shape, like cut-out letters standing up. */
-  block?: { color: string; x: number; y: number };
+  block?: { color: string; x: number; y: number; /** A dark line around the block and the shape. */ edge?: { color: string; width: number } };
 }
 
 /** One layer to lay under an object: its own curves, or loose loops, filled and grown by `grow` on every side. */
@@ -51,7 +51,13 @@ export function bandsOf(o: VectorObject): Band[] {
   const { outline, block } = o.trim ?? {},
     grow = outline && outline.width > 0 ? outline.width : 0;
   if (o.kind === 'shape') {
-    if (block && (block.x || block.y)) list.push({ color: block.color, grow, loops: sweep(o, block.x, block.y) }, { color: block.color, grow, loops: null });
+    if (block && (block.x || block.y)) {
+      const way = sweep(o, block.x, block.y),
+        { edge } = block;
+      if (edge && edge.width > 0)
+        list.push({ color: edge.color, grow: grow + edge.width, loops: way }, { color: edge.color, grow: grow + edge.width, loops: null });
+      list.push({ color: block.color, grow, loops: way }, { color: block.color, grow, loops: null });
+    }
     if (grow) list.push({ color: outline!.color, grow, loops: null });
   }
   bands.set(o, list);
@@ -62,12 +68,24 @@ export function bandsOf(o: VectorObject): Band[] {
 export interface LayerEdge {
   color: string;
   width: number;
+  /** How far the edge reaches down, so that everything stands on a thick base. */
+  drop?: number;
+  /** A second line around the first. */
+  outer?: { color: string; width: number };
+}
+/** The strokes that make up a layer's edge, lowest first: each covers the whole layer, moved down by `dy`. */
+export function edgePasses(e: LayerEdge): { color: string; width: number; dy: number }[] {
+  const down = (color: string, width: number) => {
+    const n = e.drop && e.drop > 0 ? Math.max(1, Math.ceil(e.drop / Math.max(1, width * 0.7))) : 0;
+    return Array.from({ length: n + 1 }, (_, i) => ({ color, width, dy: n ? (e.drop! * (n - i)) / n : 0 }));
+  };
+  return [...(e.outer && e.outer.width > 0 ? down(e.outer.color, e.width + e.outer.width) : []), ...down(e.color, e.width)];
 }
 export const edgeOf = (l: VectorLayer): LayerEdge | null => (l.edge && l.edge.width > 0 ? l.edge : null);
 
 /** How far the trim reaches beyond the shape, for bounds. */
 export function trimReach(o: VectorObject): { left: number; top: number; right: number; bottom: number } {
-  const g = o.trim?.outline?.width ?? 0,
+  const g = (o.trim?.outline?.width ?? 0) + (o.trim?.block?.edge?.width ?? 0),
     x = o.trim?.block?.x ?? 0,
     y = o.trim?.block?.y ?? 0;
   return { left: g + Math.max(0, -x), top: g + Math.max(0, -y), right: g + Math.max(0, x), bottom: g + Math.max(0, y) };

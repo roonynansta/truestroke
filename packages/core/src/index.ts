@@ -33,6 +33,7 @@ export * from './extract/artwork';
 export * from './fill/style';
 export * from './fill/regions';
 export * from './fill/paint';
+export * from './fill/look';
 export * from './template/shapes';
 export * from './template/templates';
 export * from './template/check';

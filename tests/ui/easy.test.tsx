@@ -1,0 +1,121 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it } from 'vitest';
+import { packProject, unpackProject } from '@truestroke/project-format';
+import type { VectorLayer } from '@truestroke/core';
+import { exportPdf, exportSvg, layerByRole } from '@truestroke/core';
+import { App } from '../../apps/studio/src/App';
+import { useApp, DEFAULT_SETTINGS } from '../../apps/studio/src/state/app';
+import { currentDoc, useEditor } from '../../apps/studio/src/state/editor';
+import { colourLayer } from '../../apps/studio/src/state/colour';
+import { db } from '../../apps/studio/src/state/db';
+import { toScreen, useViewport } from '../../apps/studio/src/canvas/viewport';
+import { renderDocument } from '../../apps/studio/src/canvas/compose';
+import { surfaceOf } from './setup';
+
+const press = (name: string | RegExp, role: 'button' | 'radio' = 'button') =>
+  act(async () => {
+    fireEvent.click(screen.getAllByRole(role, { name })[0]!);
+  });
+const fills = () => colourLayer(currentDoc()!)?.objects ?? [];
+const ink = () => (layerByRole(currentDoc()!, 'refined') as VectorLayer).objects;
+const tap = async (x: number, y: number) => {
+  const canvas = screen.getByTestId('canvas'),
+    d = currentDoc()!,
+    p = toScreen(useViewport.getState(), { x: (x / 1000) * d.width, y: (y / 1000) * d.height }),
+    e = { clientX: p.x, clientY: p.y, pointerId: 1, button: 0, buttons: 1 };
+  await act(async () => {
+    fireEvent.pointerDown(canvas, e);
+    fireEvent.pointerUp(canvas, e);
+    await new Promise((r) => setTimeout(r, 60));
+  });
+};
+const shot = async (name: string) => {
+  if (!process.env.SHOTS) return;
+  const d = currentDoc()!;
+  mkdirSync(process.env.SHOTS, { recursive: true });
+  writeFileSync(`${process.env.SHOTS}/${name}.png`, surfaceOf(await renderDocument(d, { maxSide: 1000, background: d.background })).toBuffer('image/png'));
+};
+
+beforeEach(async () => {
+  await db.projects.clear();
+  await db.assets.clear();
+  useEditor.setState({ history: null, busy: null, preview: null, selection: new Set() });
+  useApp.setState({ screen: 'home', dialog: null, toasts: [], settings: { ...DEFAULT_SETTINGS, autosave: false, workingSize: 1500, easy: true } });
+});
+
+it('goes from a photo to a coloured logo in the easy view', async () => {
+  render(<App />);
+  const photo = new File([new Uint8Array(readFileSync('apps/studio/public/samples/game-badge.jpg'))], 'badge.jpg', { type: 'image/jpeg' });
+  await act(async () => {
+    fireEvent.change(document.querySelector('#photo-input')!, { target: { files: [photo] } });
+  });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Colour it' }) as HTMLButtonElement).disabled).toBe(false), { timeout: 30_000 });
+  await waitFor(() => expect(ink().length).toBeGreaterThan(15));
+  const thin = ink().find((o) => o.kind === 'stroke')!.paths[0]!.nodes[0]!.w;
+
+  await press('Colour it');
+  await waitFor(() => expect(fills().length).toBeGreaterThan(15), { timeout: 20_000 });
+  expect(currentDoc()!.look!.theme).toBe('blaze');
+  const roles = fills().map((o) => o.role);
+  for (const r of ['letter', 'banner', 'tail', 'frame', 'back', 'round']) expect(roles, r).toContain(r);
+  expect(roles.filter((r) => r === 'letter')).toHaveLength(5);
+  expect(roles.filter((r) => r === 'tail')).toHaveLength(2);
+  expect(ink().find((o) => o.kind === 'stroke')!.paths[0]!.nodes[0]!.w).toBeGreaterThan(thin * 1.2);
+  await shot('easy-blaze');
+
+  // One tap takes the whole word, a second one a single letter.
+  await tap(275, 700);
+  expect(useEditor.getState().selection.size).toBe(5);
+  await press('Green', 'radio');
+  expect(fills().filter((o) => o.role === 'letter' && o.color === '#a4e05c')).toHaveLength(5);
+  await tap(275, 700);
+  expect(useEditor.getState().selection.size).toBe(1);
+  await press('Back to the colour sets');
+
+  // Another set keeps what was chosen by hand, and does not thicken the lines twice.
+  const wide = ink().find((o) => o.kind === 'stroke')!.paths[0]!.nodes[0]!.w;
+  await press('Ocean', 'radio');
+  await waitFor(() => expect(currentDoc()!.look!.theme).toBe('ocean'));
+  expect(fills().filter((o) => o.role === 'letter' && o.color === '#a4e05c')).toHaveLength(5);
+  expect(ink().find((o) => o.kind === 'stroke')!.paths[0]!.nodes[0]!.w).toBeCloseTo(wide, 3);
+  await shot('easy-ocean');
+
+  // Smoother lines later on: the colours follow them.
+  await press(/Clean/);
+  await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+  await act(async () => {
+    fireEvent.change(screen.getByRole('slider', { name: 'Smoothness' }), { target: { value: '85' } });
+    await new Promise((r) => setTimeout(r, 600));
+  });
+  await press('Colour it');
+  await waitFor(() => expect(currentDoc()!.look!.refineKey).toBe(currentDoc()!.scan!.refineKey), { timeout: 20_000 });
+  expect(ink().find((o) => o.kind === 'stroke')!.paths[0]!.nodes[0]!.w).toBeGreaterThan(thin * 1.2);
+
+  // The look survives a project file, and every export draws it.
+  const doc = currentDoc()!,
+    back = (
+      await unpackProject(
+        await packProject({
+          document: { ...doc, scan: null, layers: doc.layers.filter((l) => l.type === 'vector'), activeLayer: colourLayer(doc)!.id },
+          assets: [],
+        }),
+      )
+    ).document;
+  expect(back.look).toEqual(doc.look);
+  expect((layerByRole(back, 'colour') as VectorLayer).edge).toEqual(colourLayer(doc)!.edge);
+  expect((layerByRole(back, 'colour') as VectorLayer).objects.map((o) => o.trim)).toEqual(colourLayer(doc)!.objects.map((o) => o.trim));
+  const layers = doc.layers.filter((l) => l.visible && l.type === 'vector'),
+    region = { x: 0, y: 0, width: doc.width, height: doc.height };
+  const svg = exportSvg(doc, layers, { background: null, variableWidth: 'outline', layered: true, region, scale: 1 });
+  expect(svg).toContain(colourLayer(doc)!.edge!.outer!.color);
+  expect(exportPdf(layers, region, null, 500, doc).length).toBeGreaterThan(5000);
+
+  // Undo goes back step by step; the background can be left out.
+  await press(/Finish/);
+  await waitFor(() => screen.getByRole('switch', { name: 'Background' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('switch', { name: 'Background' }));
+  });
+  expect(layerByRole(currentDoc()!, 'backdrop')!.visible).toBe(false);
+}, 90_000);

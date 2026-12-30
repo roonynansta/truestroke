@@ -25,7 +25,7 @@ import {
 export type Stage = 'scan' | 'lines' | 'refine' | 'draw';
 export type Tool =
   'select' | 'lasso' | 'node' | 'pencil' | 'pen' | 'brush' | 'eraser' | 'path' | 'line' | 'rect' | 'ellipse' | 'picker' | 'fill' | 'text' | 'hand' | 'zoom';
-export type SourceName = 'original' | 'prepared' | 'extracted' | 'refined';
+export type SourceName = 'original' | 'prepared' | 'extracted' | 'refined' | 'finished';
 export type CompareMode = 'off' | 'slider' | 'side' | 'moved';
 export interface NodeRef {
   path: number;
@@ -113,7 +113,7 @@ const TOOLS: ToolSettings = {
   eraser: 24,
   opacity: 1,
   steady: 45,
-  paint: fillStyle('gold'),
+  paint: fillStyle('glossy'),
   gap: null,
   pour: true,
 };

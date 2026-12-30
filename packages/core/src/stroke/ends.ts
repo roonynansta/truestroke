@@ -152,6 +152,85 @@ function leadTo(p: number[], x: number, y: number): number[] {
 }
 
 /**
+ * Where several lines meet in one blot of ink, a tracer may lead a line round a corner while a third one starts right
+ * there and carries it straight on. The two then change places.
+ */
+export function straightenThrough<T extends RawPath>(input: T[]): T[] {
+  const lines = [...input];
+  const reach = (l: RawPath): [number, number, number, number] => {
+    const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < l.points.length; i += 3) {
+      b[0] = Math.min(b[0], l.points[i]!);
+      b[1] = Math.min(b[1], l.points[i + 1]!);
+      b[2] = Math.max(b[2], l.points[i]!);
+      b[3] = Math.max(b[3], l.points[i + 1]!);
+    }
+    return b;
+  };
+  const boxes = lines.map(reach);
+  for (let q = 0; q < lines.length; q++)
+    for (const e of [0, 1] as const) {
+      const line = lines[q]!,
+        size = lengthOf(line.points);
+      if (line.closed || line.points.length < 12) continue;
+      const own = e ? flip(line.points) : line.points,
+        w = own[2]!;
+      if (size < w * 5) continue;
+      /** The way a part leaves the junction, a little off the blot itself. */
+      const on = (p: number[], far: number) => {
+        const from = shorten(flip(p), Math.min(lengthOf(p) * 0.3, w * 1.5)),
+          h = heading(from, far);
+        return { x: -h.x, y: -h.y };
+      };
+      const mine = on(shortPart(own, w * 8), w * 6);
+      let swap: { p: number; at: number; keepStart: boolean; gain: number } | null = null;
+      for (let p = 0; p < lines.length; p++) {
+        const other = lines[p]!;
+        if (p === q || other.closed) continue;
+        const b0 = boxes[p]!,
+          r = w * 1.6;
+        if (own[0]! < b0[0] - r || own[1]! < b0[1] - r || own[0]! > b0[2] + r || own[1]! > b0[3] + r) continue;
+        const c = closestOn(other, own[0]!, own[1]!);
+        if (c.d > w * 1.6) continue;
+        const cut = (c.i + 1) * 3,
+          before = other.points.slice(0, cut),
+          after = other.points.slice(cut);
+        if (lengthOf(before) < w * 4 || lengthOf(after) < w * 4) continue;
+        const a = on(shortPart(flip(before), w * 8), w * 6),
+          b = on(shortPart(after, w * 8), w * 6);
+        // Each is -1 when two parts leave the junction in opposite ways: one straight line.
+        const ab = a.x * b.x + a.y * b.y,
+          am = a.x * mine.x + a.y * mine.y,
+          bm = b.x * mine.x + b.y * mine.y,
+          best = Math.min(am, bm);
+        const gain = Math.acos(clamp(-ab, -1, 1)) - Math.acos(clamp(-best, -1, 1));
+        if (gain > 0.3 && best < -0.85 && (!swap || gain > swap.gain)) swap = { p, at: cut, keepStart: am < bm, gain };
+      }
+      if (!swap) continue;
+      const other = lines[swap.p]!,
+        before = other.points.slice(0, swap.at),
+        after = other.points.slice(swap.at);
+      if (swap.keepStart) {
+        lines[swap.p] = { ...other, points: [...before, ...own] };
+        lines[q] = { ...line, points: after };
+      } else {
+        lines[swap.p] = { ...other, points: [...flip(own), ...after] };
+        lines[q] = { ...line, points: before };
+      }
+      boxes[swap.p] = reach(lines[swap.p]!);
+      boxes[q] = reach(lines[q]!);
+    }
+  return lines;
+}
+/** The first `d` pixels of a line. */
+function shortPart(p: number[], d: number): number[] {
+  let l = 0,
+    i = 3;
+  for (; i < p.length && l < d; i += 3) l += Math.hypot(p[i]! - p[i - 3]!, p[i + 1]! - p[i - 2]!);
+  return p.slice(0, Math.max(6, i));
+}
+
+/**
  * Two lines that stop at the same spot and carry on in each other's direction were one line, cut where a third one
  * crosses. `join` merges what belongs to them besides their points.
  */
@@ -165,8 +244,9 @@ export function joinThrough<T extends RawPath>(input: T[], join: (a: T, b: T) =>
       n = q.length;
     return { x: q[n - 3]!, y: q[n - 2]!, w, dir: heading(shorten(q, Math.min(lengthOf(q) * 0.3, w * 1.2)), Math.max(16, w * 5)), long: lengthOf(q) };
   };
-  const tips = ends.map(tip);
-  const cell = 24,
+  const tips = ends.map(tip),
+    near = new Near(input, 24);
+  const cell = 32,
     grid = new Map<number, number[]>();
   tips.forEach((t, k) => {
     const g = Math.floor(t.y / cell) * 65536 + Math.floor(t.x / cell);
@@ -182,7 +262,15 @@ export function joinThrough<T extends RawPath>(input: T[], join: (a: T, b: T) =>
           const d = Math.hypot(t.x - q.x, t.y - q.y),
             w = Math.max(t.w, q.w),
             along = -(t.dir.x * q.dir.x + t.dir.y * q.dir.y);
-          if (d > w * 2 || along < 0.88 || Math.min(t.w, q.w) < w * 0.55 || Math.min(t.long, q.long) < w * 5) continue;
+          if (d > w * 3.2 || along < 0.88 || Math.min(t.w, q.w) < w * 0.55 || Math.min(t.long, q.long) < w * 5) continue;
+          // Further apart than the pen is wide, a third line has to run through between them.
+          const mx = (t.x + q.x) / 2,
+            my = (t.y + q.y) / 2;
+          if (
+            d > w * 1.5 &&
+            ![...near.around(mx, my, mx, my, w)].some((s) => s.line !== ends[a]!.i && s.line !== ends[b]!.i && closestOn(input[s.line]!, mx, my).d < w)
+          )
+            continue;
           pairs.push({ a, b, cost: 1 - along + d / (w * 20) });
         }
   });
@@ -275,7 +363,7 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
       if (!best || cost < best.cost) best = { line: s.line, cost, d: q.d };
     }
     // A tail beyond a crossing, unless going on to the next line is the shorter way.
-    const most = Math.min(o.tail, long * (held && long > o.tail ? 0.35 : 0.12), best ? best.cost * 1.6 : Infinity);
+    const most = Math.min(o.tail, long * (held && long > o.tail ? 0.35 : 0.12), best ? best.cost * 2.2 : Infinity);
     let gone = 0;
     for (let i = n - 1; i > 0 && gone < most; i--) {
       const a = [points[i * 3]!, points[i * 3 + 1]!, points[i * 3 - 3]!, points[i * 3 - 2]!] as const,
@@ -330,7 +418,10 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
       if (!a.rest || !b.rest || a.rest.on === b.rest.on) {
         const u = heading(p, w * 3),
           v = heading(flip(p), w * 3);
-        const meets = gap < w * 1.5 || (p[0]! - p[n - 3]!) * u.x + (p[1]! - p[n - 2]!) * u.y > -0.3 * gap || (p[n - 3]! - p[0]!) * v.x + (p[n - 2]! - p[1]!) * v.y > -0.3 * gap;
+        const meets =
+          gap < w * 1.5 ||
+          (p[0]! - p[n - 3]!) * u.x + (p[1]! - p[n - 2]!) * u.y > -0.3 * gap ||
+          (p[n - 3]! - p[0]!) * v.x + (p[n - 2]! - p[1]!) * v.y > -0.3 * gap;
         if (meets) {
           l.closed = true;
           closed++;

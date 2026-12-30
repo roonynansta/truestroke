@@ -1,5 +1,17 @@
 import type { Layer, Path, RasterLayer, Raster, Rect, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { averageWidth, bandsOf, edgeOf, fromHex, fullBounds, hasVariableWidth, isPainted, paperOf, segmentCount, strokeOutline } from '@truestroke/core';
+import {
+  averageWidth,
+  bandsOf,
+  edgeOf,
+  edgePasses,
+  fromHex,
+  fullBounds,
+  hasVariableWidth,
+  isPainted,
+  paperOf,
+  segmentCount,
+  strokeOutline,
+} from '@truestroke/core';
 import { assetBitmap, loadBitmap } from '../state/assets';
 import type { Look, Painted } from './paints';
 import { paintAll, painted } from './paints';
@@ -171,12 +183,13 @@ export function drawLayer(
   const edge = edgeOf(l);
   if (edge) {
     ctx.globalAlpha = l.opacity;
-    drawEdge(
-      ctx,
-      l.objects.filter((o) => o.visible).map((o) => live?.get(o.id) ?? o),
-      edge.color,
-      edge.width,
-    );
+    const seen = l.objects.filter((o) => o.visible).map((o) => live?.get(o.id) ?? o);
+    for (const p of edgePasses(edge)) {
+      ctx.save();
+      ctx.translate(0, p.dy);
+      drawEdge(ctx, seen, p.color, p.width);
+      ctx.restore();
+    }
   }
   for (const o of l.objects) {
     if (!o.visible) continue;

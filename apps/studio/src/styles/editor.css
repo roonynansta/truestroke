@@ -1323,3 +1323,311 @@ button.save-state:hover {
     gap: 14px 10px;
   }
 }
+
+/* The colour sets, each a small sign in its own colours */
+.signs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+.signs button {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+.signs button[aria-checked='true'] {
+  color: var(--text);
+  font-weight: 580;
+}
+.sign {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.signs button[aria-checked='true'] .sign {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.signs button:focus-visible {
+  outline: none;
+}
+.signs button:focus-visible .sign {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+.sign > * {
+  position: absolute;
+  border: 1.5px solid;
+}
+.sign i {
+  inset: 12% 24% 14%;
+  border-radius: 8px 8px 50% 50%;
+}
+.sign i + i {
+  inset: 21% 31% 24%;
+}
+.sign b {
+  left: 8%;
+  right: 8%;
+  top: 46%;
+  height: 32%;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.sign u {
+  width: 13%;
+  height: 62%;
+  border: 1px solid;
+  border-radius: 2px;
+}
+.tones {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 7px;
+}
+.tones button {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.tones button[aria-checked='true'] {
+  outline: 3px solid var(--text);
+  outline-offset: 1px;
+}
+.chips {
+  display: flex;
+  gap: 7px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.chips button {
+  flex: 1 0 auto;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--raised);
+  font-weight: 540;
+}
+.chips button[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The easy view: the drawing, one or two controls, three steps */
+.editor.easy {
+  grid-template: 'top' 52px 'stage' minmax(0, 1fr) 'side' auto 'steps' auto / minmax(0, 1fr);
+  font-size: var(--t-lg);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.easy-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.easy-top .home-btn {
+  width: 52px;
+  height: 51px;
+  margin: 0 2px 0 0;
+}
+.easy-top .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+.easy-top .before {
+  margin-left: auto;
+  height: 44px;
+  padding: 0 12px;
+  font-size: var(--t-lg);
+}
+.easy-top .before[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.easy .stage-tab {
+  display: none;
+}
+.easy-sheet {
+  grid-area: side;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border-strong);
+  max-height: 46dvh;
+  overflow: auto;
+}
+.easy-sheet p {
+  color: var(--muted);
+}
+.easy-sheet .slider > label,
+.easy-sheet .switch {
+  font-size: var(--t-lg);
+}
+.easy-sheet .slider-num {
+  display: none;
+}
+.easy-sheet input[type='range'] {
+  height: 40px;
+}
+.easy-sheet input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+}
+.easy-sheet input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+}
+.easy-sheet input[type='range']::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+}
+.easy-sheet input[type='range']::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.ends small {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.easy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.easy-row.two {
+  grid-template-columns: 1fr 1fr;
+}
+.easy-row .icon-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+}
+.easy-row .btn {
+  height: 44px;
+  font-size: var(--t-md);
+}
+.easy-sheet .segments {
+  height: 44px;
+}
+.easy-sheet .segments label {
+  height: 100%;
+  font-size: var(--t-md);
+}
+.btn.big {
+  height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: var(--radius-lg);
+}
+.easy-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  text-align: center;
+  margin: -8px -8px -4px;
+}
+.easy-head .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+.easy .signs {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.easy .signs button {
+  font-size: var(--t-sm);
+}
+.easy .sign {
+  aspect-ratio: 1;
+}
+.easy .sign b {
+  height: 26%;
+}
+.easy .tones {
+  gap: 8px;
+}
+.easy-steps {
+  grid-area: steps;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.easy-steps button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 56px;
+  color: var(--muted);
+  font-size: var(--t-md);
+  font-weight: 540;
+}
+.easy-steps button small {
+  font-size: inherit;
+}
+.easy-steps button[aria-current='step'] {
+  color: var(--accent);
+  box-shadow: 0 3px 0 var(--accent) inset;
+}
+.easy-steps button:disabled {
+  opacity: 0.5;
+}
+:root:has(.easy) .toasts {
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  top: 60px;
+  width: min(420px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+@media (max-height: 480px) {
+  .editor.easy {
+    grid-template: 'top top' 46px 'stage side' minmax(0, 1fr) 'steps side' 46px / minmax(0, 1fr) 300px;
+  }
+  .easy-sheet {
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    align-content: start;
+  }
+  .easy-steps button {
+    height: 45px;
+    grid-auto-flow: column;
+    gap: 7px;
+  }
+  .easy .signs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .easy .sign {
+    aspect-ratio: 2;
+  }
+}
+@media (min-width: 721px) and (min-height: 481px) {
+  .easy-sheet,
+  .easy-steps {
+    padding-inline: max(16px, calc(50vw - 260px));
+  }
+}

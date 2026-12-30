@@ -70,7 +70,8 @@ function parabola(first: number, last: number) {
     E = b * c - a * d,
     F = a * c - b * b,
     det = a * A + b * B + c * C;
-  const row = (p: number, q: number, r: number) => Float64Array.from({ length: last - first + 1 }, (_, i) => (p + q * (first + i) + r * (first + i) ** 2) / det);
+  const row = (p: number, q: number, r: number) =>
+    Float64Array.from({ length: last - first + 1 }, (_, i) => (p + q * (first + i) + r * (first + i) ** 2) / det);
   const out = { at: row(A, B, C), slope: row(B, D, E), bend: row(C, E, F) };
   if (fits.size > 400) fits.clear();
   fits.set(key, out);

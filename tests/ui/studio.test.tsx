@@ -362,7 +362,7 @@ describe('photo workflow', () => {
     await waitFor(() => expect(objectsOfRole(doc(), 'refined').length).toBeGreaterThan(10));
     const before = doc().scan!.metrics!;
     act(() => {
-      fireEvent.change(screen.getByRole('slider', { name: 'Correction strength' }), { target: { value: '90' } });
+      fireEvent.change(screen.getByRole('slider', { name: 'Smoothness' }), { target: { value: '90' } });
     });
     await waitFor(() => expect(doc().scan!.metrics!.meanDisplacement).toBeGreaterThan(before.meanDisplacement));
     expect(countNodes(objectsOfRole(doc(), 'refined'))).toBeLessThan(countNodes(objectsOfRole(doc(), 'extracted')));
@@ -475,7 +475,7 @@ describe('photo workflow', () => {
     expect(moved.edited).toBe(true);
     await press('Refine');
     act(() => {
-      fireEvent.change(screen.getByRole('slider', { name: 'Correction strength' }), { target: { value: '95' } });
+      fireEvent.change(screen.getByRole('slider', { name: 'Smoothness' }), { target: { value: '95' } });
     });
     await waitFor(() => expect(JSON.parse(doc().scan!.refineKey!)[1].strength).toBe(95));
     expect(objectsOfRole(doc(), 'refined').find((q) => q.id === o.id)!.paths).toEqual(moved.paths);
@@ -567,7 +567,7 @@ describe('photo workflow', () => {
     // It outlives a change of correction, and saving.
     await press('Refine');
     act(() => {
-      fireEvent.change(screen.getByRole('slider', { name: 'Correction strength' }), { target: { value: '80' } });
+      fireEvent.change(screen.getByRole('slider', { name: 'Smoothness' }), { target: { value: '80' } });
     });
     await waitFor(() => expect(JSON.parse(doc().scan!.refineKey!)[1].strength).toBe(80));
     expect(count('#7a4a7d')).toBe(lines().length);

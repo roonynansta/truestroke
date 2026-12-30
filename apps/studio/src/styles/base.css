@@ -596,6 +596,9 @@ dialog::backdrop {
   input[type='range'] {
     height: 32px;
   }
+  .slider {
+    grid-template-columns: 1fr 62px;
+  }
   .slider-num {
     height: 26px;
     /* Phones zoom the page into smaller fields, so the size is real and only its look is reduced. */

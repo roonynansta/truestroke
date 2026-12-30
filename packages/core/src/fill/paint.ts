@@ -5,7 +5,10 @@ import { fromHex } from '../image/ink';
 import { distanceTransform } from '../extract/mask';
 import type { VectorObject } from '../vector/object';
 import { flatOf, objectBounds } from '../vector/object';
+import type { Form } from './logo';
+import { formOf, shadeLogo } from './logo';
 import type { FillStyle, LightState } from './style';
+import { isLogoLook } from './style';
 
 // ---- Noise ----------------------------------------------------------------------------------------
 
@@ -306,13 +309,17 @@ export interface Surface {
   /** How the surface leans: slopes in x and y. */
   lean: Float32Array;
   glow: Uint8Array;
+  /** For the logo looks: the shape of the area, and 0..1 along its fade. */
+  form?: Form;
+  along?: Float32Array;
 }
 
 /** `unit` is the size of one pattern step in document units; `limit` the longest side in pixels. */
 export function makeSurface(o: VectorObject, style: FillStyle, unit: number, k: number, part?: Rect): Surface | null {
   const b = part ?? objectBounds(o),
-    whole = objectBounds(o);
-  if (!b || !whole) return null;
+    own = objectBounds(o),
+    whole = style.over ?? own;
+  if (!b || !own || !whole) return null;
   const pad = 2 / k,
     box = { x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2 },
     w = Math.max(1, Math.round(box.width * k)),
@@ -332,6 +339,35 @@ export function makeSurface(o: VectorObject, style: FillStyle, unit: number, k: 
     // The area's size as seen along the pattern's turn.
     along = Math.max(1, Math.abs(whole.width * ca) + Math.abs(whole.height * sa)),
     across = Math.max(1, Math.abs(whole.width * sa) + Math.abs(whole.height * ca));
+  if (isLogoLook(style.material)) {
+    const run = new Float32Array(w * h),
+      loops = o.paths.map((p) => {
+        const f = flatOf(p);
+        return Float64Array.from({ length: (f.length / 3) * 2 }, (_, i) => (i & 1 ? (f[(i >> 1) * 3 + 1]! - box.y) * k : (f[(i >> 1) * 3]! - box.x) * k));
+      });
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x,
+          dx = box.x + (x + 0.5) / k - cx,
+          dy = box.y + (y + 0.5) / k - cy,
+          t = clamp((dy * ca - dx * sa) / across + 0.5, 0, 1),
+          mix = smoothstep(0.02, 0.98, t);
+        run[i] = t;
+        for (let c = 0; c < 3; c++) color[i * 3 + c] = A[c]! + (B[c]! - A[c]!) * mix;
+      }
+    return {
+      width: w,
+      height: h,
+      box,
+      k,
+      inside,
+      color,
+      lean: new Float32Array(0),
+      glow,
+      along: run,
+      form: formOf(far, inside, w, h, style, unit * style.scale * k, loops),
+    };
+  }
   let deep = 0;
   for (const d of far) if (d > deep) deep = d;
   // Relief in pixels: a dome that rises from the edge, plus the material's own bumps.
@@ -419,6 +455,7 @@ function spread(color: Uint8ClampedArray, inside: Uint8Array, w: number, h: numb
 export function lightSurface(s: Surface, style: FillStyle, light: LightState | null, page: { width: number; height: number }): Raster {
   const { width: w, height: h, color, lean, glow, inside, k, box } = s,
     data = new Uint8ClampedArray(w * h * 4);
+  if (s.form) return shadeLogo(s, s.form, style, light);
   if (!light?.on || light.strength <= 0) {
     for (let i = 0, p = 0, q = 0; i < w * h; i++, p += 4, q += 3) {
       data[p] = color[q]!;

@@ -85,6 +85,10 @@ function drawSource(ctx: Ctx, d: TrueStrokeDocument, name: SourceName, clip: Rec
     if (img) ctx.drawImage(img, 0, 0, d.width, d.height);
     return;
   }
+  if (name === 'finished') {
+    for (const l of d.layers) if (l.type === 'vector' && l.visible) drawLayer(ctx, l, d, null, clip);
+    return;
+  }
   const l = layerByRole(d, name) as VectorLayer | undefined;
   if (l) drawLayer(ctx, { ...l, opacity: 1 }, d, null, clip);
   if (name === 'refined') {
@@ -367,9 +371,10 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
   if (chosen.length) {
     ctx.save();
     ctx.setTransform(v.zoom * dpr, 0, 0, v.zoom * dpr, v.x * dpr, v.y * dpr);
-    ctx.strokeStyle = c.accentInk;
-    ctx.lineWidth = 1.5 / v.zoom;
+    ctx.lineJoin = 'round';
     ctx.globalAlpha = 1;
+    // On a coloured picture the mark has to show on every colour: white with a dark rim.
+    const bold = s.tool === 'fill';
     for (const o of chosen.slice(0, 1500)) {
       const line = new Path2D();
       if (o.kind === 'shape') line.addPath(shapeOf(o).path);
@@ -380,7 +385,16 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
           for (let i = 3; i < f.length; i += 3) line.lineTo(f[i]!, f[i + 1]!);
           if (p.closed) line.closePath();
         }
-      ctx.stroke(line);
+      for (const [color, width] of bold
+        ? ([
+            ['#10131a', 6],
+            ['#ffffff', 3],
+          ] as const)
+        : ([[c.accentInk, 1.5]] as const)) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width / v.zoom;
+        ctx.stroke(line);
+      }
     }
     ctx.restore();
   }

@@ -22,7 +22,7 @@ test('photo to refined, edited, saved, reopened and exported drawing', async ({ 
   await refine(page);
   const move = page.locator('dt:has-text("Average move") + dd'),
     low = await move.textContent();
-  await setSlider(page, 'Correction strength', 95);
+  await setSlider(page, 'Smoothness', 95);
   await expect(move).not.toHaveText(low!);
 
   await button(page, 'Compare with the original').click();

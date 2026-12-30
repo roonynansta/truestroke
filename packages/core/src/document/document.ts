@@ -8,7 +8,7 @@ import type { VectorObject } from '../vector/object';
 import type { LightState } from '../fill/style';
 import type { LayerEdge } from '../vector/trim';
 
-export type LayerRole = 'original' | 'prepared' | 'extracted' | 'refined' | 'edits' | 'colour';
+export type LayerRole = 'original' | 'prepared' | 'extracted' | 'refined' | 'edits' | 'colour' | 'backdrop';
 
 interface LayerBase {
   id: string;
@@ -69,6 +69,14 @@ export interface PageGuide {
   spots?: Rect[];
 }
 
+export interface LogoState {
+  theme: string;
+  /** Times the drawn thickness. */
+  lines: number;
+  /** The scan's `refineKey` when the lines were thickened; newer lines have their drawn thickness again. */
+  refineKey: string | null;
+}
+
 export interface TrueStrokeDocument {
   id: string;
   name: string;
@@ -82,6 +90,8 @@ export interface TrueStrokeDocument {
   scan: ScanState | null;
   /** The lamp that shades coloured areas. Missing until something is coloured. */
   light?: LightState;
+  /** The colour set the whole logo was last given, and what the lines were made of and thickened by at the time. */
+  look?: LogoState;
   /** What the page is for: shows what to keep clear, on screen only. */
   guide?: PageGuide;
 }

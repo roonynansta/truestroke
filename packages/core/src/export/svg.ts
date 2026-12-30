@@ -5,7 +5,7 @@ import { segmentCount } from '../stroke/bezier';
 import type { VectorObject } from '../vector/object';
 import { averageWidth, hasVariableWidth } from '../vector/object';
 import { strokeOutline } from '../vector/outline';
-import { bandsOf, edgeOf } from '../vector/trim';
+import { bandsOf, edgeOf, edgePasses } from '../vector/trim';
 
 export interface SvgOptions {
   /** Null leaves the background transparent. */
@@ -123,7 +123,15 @@ export function exportSvg(doc: TrueStrokeDocument, layers: Layer[], opt: SvgOpti
     if (l.type === 'vector') {
       const seen = l.objects.filter((o) => o.visible),
         edge = edgeOf(l);
-      body = [...(edge ? seen.map((o) => bandsToSvg(o, edge)) : []), ...seen.map((o) => objectToSvg(o, opt.variableWidth, opt.fills, opt.pictures))].join('\n');
+      body = [
+        ...(edge
+          ? edgePasses(edge).map((p) => {
+              const s = seen.map((o) => bandsToSvg(o, p)).join('');
+              return p.dy ? `<g transform="translate(0 ${n(p.dy)})">${s}</g>` : s;
+            })
+          : []),
+        ...seen.map((o) => objectToSvg(o, opt.variableWidth, opt.fills, opt.pictures)),
+      ].join('\n');
     } else {
       const url = opt.images?.get(l.id);
       if (url) body = `<image href="${esc(url)}" x="0" y="0" width="${doc.width}" height="${doc.height}"/>`;

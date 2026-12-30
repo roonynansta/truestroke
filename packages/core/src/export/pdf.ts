@@ -5,7 +5,7 @@ import { segmentCount } from '../stroke/bezier';
 import { averageWidth, hasVariableWidth } from '../vector/object';
 import type { VectorObject } from '../vector/object';
 import { strokeOutline } from '../vector/outline';
-import { bandsOf, edgeOf } from '../vector/trim';
+import { bandsOf, edgeOf, edgePasses } from '../vector/trim';
 
 export interface PdfImage {
   jpeg: Uint8Array;
@@ -92,7 +92,11 @@ export function exportPdf(
       continue;
     }
     const edge = edgeOf(l);
-    if (edge) c += gs(l.opacity) + l.objects.map((o) => (o.visible ? under(o, edge) : '')).join('');
+    if (edge)
+      for (const p of edgePasses(edge)) {
+        const s = l.objects.map((o) => (o.visible ? under(o, p) : '')).join('');
+        c += `${gs(l.opacity)}${p.dy ? `q 1 0 0 1 0 ${n(p.dy)} cm\n${s}Q\n` : s}`;
+      }
     for (const o of l.objects) {
       if (!o.visible) continue;
       c += gs(o.opacity * l.opacity);

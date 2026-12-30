@@ -5,8 +5,14 @@ import { emblem } from '../../scripts/lib/logos';
 import { encodePng } from '../../scripts/lib/png';
 
 /** Every test also fails if the page logs an error or asks another server for anything. */
-export const test = base.extend<{ page: Page }>({
-  page: async ({ page }, use) => {
+export const test = base.extend<{ page: Page; easy: boolean }>({
+  /** Phones open photos in the easy view; most tests are about the full one. */
+  easy: [false, { option: true }],
+  page: async ({ page, easy }, use) => {
+    await page.addInitScript(
+      (v) => localStorage.getItem('truestroke.settings') ?? localStorage.setItem('truestroke.settings', JSON.stringify({ easy: v })),
+      easy,
+    );
     const problems: string[] = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
     page.on('pageerror', (e) => problems.push(String(e)));
@@ -96,9 +102,13 @@ export async function toColour(page: Page) {
   await trace(page);
   await refine(page);
   await button(page, 'Colour it').click();
-  await expect(page.getByRole('radiogroup', { name: 'Texture' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('radiogroup', { name: 'Logo look' })).toBeVisible({ timeout: 20_000 });
 }
-export const pick = (page: Page, name: string) => page.locator('.materials label', { hasText: name }).first().click();
+export const pick = async (page: Page, name: string) => {
+  const patterns = page.locator('details.section', { hasText: 'Patterns' });
+  if (!(await patterns.evaluate((e: HTMLDetailsElement) => e.open))) await patterns.locator('summary').click();
+  await page.locator('.materials label', { hasText: name }).first().click();
+};
 
 export async function template(page: Page, name: string, size = 'YouTube thumbnail') {
   await page.goto('./');

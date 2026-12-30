@@ -3,7 +3,7 @@ import { noProgress } from '../types';
 import type { VectorObject } from '../vector/object';
 import type { GapCandidate, RawStroke } from './gaps';
 import { joinGaps } from './gaps';
-import { closestOn, joinThrough, tidyEnds } from './ends';
+import { closestOn, joinThrough, straightenThrough, tidyEnds } from './ends';
 import { flatLength } from './polyline';
 import type { RefineMetrics, RefineParams, SmoothLine } from './refine';
 import { combineMetrics, fitLine, pullEnd, refineLine, smoothLine } from './refine';
@@ -54,7 +54,13 @@ export function refineDrawing(
   const joined = p.gaps ? joinGaps(raw, gaps, p.maxGap, p.gapSensitivity) : { strokes: raw.map((r) => ({ ...r, sources: [r.id] })), joined: 0 };
   const style = new Map((previous ?? []).flatMap((o) => (o.sources ?? []).map((id) => [id, o] as const)));
   // Lines are corrected first and fitted later, because an end has to land on its neighbour as that one ends up.
-  const tidy = p.tidyEnds && p.strength > 0 ? tidyEnds(joinThrough(joined.strokes, (a, b) => ({ ...a, sources: [...a.sources, ...b.sources] })), { reach: 34 * unit, tail: 75 * unit }) : null;
+  const tidy =
+    p.tidyEnds && p.strength > 0
+      ? tidyEnds(
+          joinThrough(straightenThrough(joined.strokes), (a, b) => ({ ...a, sources: [...a.sources, ...b.sources] })),
+          { reach: 34 * unit, tail: 75 * unit },
+        )
+      : null;
   const strokes = tidy?.lines ?? joined.strokes;
   const smooth: SmoothLine[] = tidy ? strokes.map((s) => smoothLine(s, p, unit)) : [];
   if (tidy) {

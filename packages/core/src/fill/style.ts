@@ -1,7 +1,16 @@
-import type { Point } from '../types';
+import type { Point, Rect } from '../types';
 
-/** What an area can be made of. Every one is drawn by code; none is a picture. */
+/**
+ * What an area can be made of. Every one is drawn by code; none is a picture.
+ *
+ * The first four are the looks of drawn game logos: a fade, light on the upper edges, shade under the lower ones.
+ * They follow the shape of the area itself. The rest are patterns laid over it.
+ */
 export const MATERIALS = [
+  { id: 'glossy', name: 'Glossy', colors: ['#ffd83a', '#f47a14'], two: true, raise: 0.6, shine: 0.9, logo: true },
+  { id: 'carved', name: 'Carved', colors: ['#fdf0cf', '#c79f68'], two: true, raise: 0.7, shine: 0.3, logo: true },
+  { id: 'metal', name: 'Metal', colors: ['#ffe07a', '#c8740e'], two: true, raise: 0.6, shine: 0.8, logo: true },
+  { id: 'sunk', name: 'Sunk in', colors: ['#4fc3ff', '#1d55c9'], two: true, raise: 0.5, shine: 0, logo: true },
   { id: 'flat', name: 'Flat', colors: ['#d9902f', '#8a4b12'], two: false, raise: 0.12, shine: 0 },
   { id: 'gradient', name: 'Fade', colors: ['#ffb03a', '#d6321f'], two: true },
   { id: 'glow', name: 'Round fade', colors: ['#fff0a8', '#e07a1c'], two: true },
@@ -24,7 +33,7 @@ export const MATERIALS = [
   { id: 'ice', name: 'Ice', colors: ['#bfe6f7', '#5fa9d6'], two: true, shine: 0.7, raise: 0.4 },
   { id: 'lava', name: 'Lava', colors: ['#3a1a16', '#ff7a1a'], two: true },
   { id: 'space', name: 'Night sky', colors: ['#1b1f4a', '#8a4fc4'], two: true },
-] as const satisfies readonly { id: string; name: string; colors: readonly [string, string]; two: boolean; shine?: number; raise?: number }[];
+] as const satisfies readonly { id: string; name: string; colors: readonly [string, string]; two: boolean; shine?: number; raise?: number; logo?: boolean }[];
 export type Material = (typeof MATERIALS)[number]['id'];
 
 export interface FillStyle {
@@ -39,7 +48,11 @@ export interface FillStyle {
   raise: number;
   /** How bright the light's reflection is, 0..1. */
   shine: number;
+  /** The box the fade runs across, when it is not the area's own: the hole of a letter shows the ribbon behind it. */
+  over?: Rect;
 }
+export const isLogoLook = (m: Material): boolean => LOGO.has(m);
+const LOGO = new Set<Material>(MATERIALS.flatMap((m) => ('logo' in m ? [m.id] : [])));
 export function fillStyle(material: Material): FillStyle & { color: string } {
   const m = MATERIALS.find((q) => q.id === material) ?? MATERIALS[0];
   return {

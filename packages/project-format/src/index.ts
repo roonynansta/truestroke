@@ -10,6 +10,7 @@ import {
   DEFAULT_TONE,
   fillStyle,
   MATERIALS,
+  AREA_ROLES,
   MAX_TEXT,
   textStyle,
 } from '@truestroke/core';
@@ -200,6 +201,9 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       angle: num(v.angle, 0, -360, 360),
       raise: num(v.raise, base.raise, 0, 1),
       shine: num(v.shine, base.shine, 0, 1),
+      ...(isObj(v.over)
+        ? { over: { x: num(v.over.x, 0), y: num(v.over.y, 0), width: num(v.over.width, 1, 0.1, 1e6), height: num(v.over.height, 1, 0.1, 1e6) } }
+        : {}),
     };
   };
   const object = (v: unknown): VectorObject | null => {
@@ -218,11 +222,22 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       origin: (['scan', 'pencil', 'pen', 'brush', 'path', 'shape', 'fill', 'text', 'picture'] as const).find((o) => o === v.origin) ?? 'pen',
     };
     if (isObj(v.fill)) out.fill = fill(v.fill);
+    const role = AREA_ROLES.find((r) => r === v.role);
+    if (role) out.role = role;
     if (isObj(v.trim)) {
       const { outline: a, block: b } = v.trim;
       out.trim = {
         ...(isObj(a) ? { outline: { color: color(a.color, '#000000'), width: num(a.width, 0, 0, 5000) } } : {}),
-        ...(isObj(b) ? { block: { color: color(b.color, '#000000'), x: num(b.x, 0, -20_000, 20_000), y: num(b.y, 0, -20_000, 20_000) } } : {}),
+        ...(isObj(b)
+          ? {
+              block: {
+                color: color(b.color, '#000000'),
+                x: num(b.x, 0, -20_000, 20_000),
+                y: num(b.y, 0, -20_000, 20_000),
+                ...(isObj(b.edge) ? { edge: { color: color(b.edge.color, '#000000'), width: num(b.edge.width, 0, 0, 5000) } } : {}),
+              },
+            }
+          : {}),
       };
     }
     if (isObj(v.text) && typeof v.text.value === 'string') {
@@ -270,7 +285,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
 
   const layers = input.layers.map((v, i): Layer => {
     if (!isObj(v)) throw bad('a layer cannot be read');
-    const role = (['original', 'prepared', 'extracted', 'refined', 'edits', 'colour'] as const).find((r) => r === v.role);
+    const role = (['original', 'prepared', 'extracted', 'refined', 'edits', 'colour', 'backdrop'] as const).find((r) => r === v.role);
     const base = {
       id: str(v.id) ?? createId('l'),
       name: str(v.name) ?? `Layer ${i + 1}`,
@@ -285,7 +300,16 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
           ...base,
           type: 'vector',
           objects: list(v.objects),
-          ...(isObj(v.edge) ? { edge: { color: color(v.edge.color, '#ffffff'), width: num(v.edge.width, 0, 0, 5000) } } : {}),
+          ...(isObj(v.edge)
+            ? {
+                edge: {
+                  color: color(v.edge.color, '#ffffff'),
+                  width: num(v.edge.width, 0, 0, 5000),
+                  ...(typeof v.edge.drop === 'number' ? { drop: num(v.edge.drop, 0, 0, 5000) } : {}),
+                  ...(isObj(v.edge.outer) ? { outer: { color: color(v.edge.outer.color, '#000000'), width: num(v.edge.outer.width, 0, 0, 5000) } } : {}),
+                },
+              }
+            : {}),
         };
   });
 
@@ -307,6 +331,13 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
       y: num(lamp.y, height * 0.12, -10 * height, 11 * height),
       strength: num(lamp.strength, 0.6, 0, 1),
       look: lamp.look === 'comic' ? 'comic' : 'soft',
+    };
+  const look = input.look;
+  if (isObj(look) && typeof look.theme === 'string')
+    doc.look = {
+      theme: look.theme.slice(0, 40),
+      lines: num(look.lines, 1, 0.1, 20),
+      refineKey: typeof look.refineKey === 'string' ? look.refineKey.slice(0, 2000) : null,
     };
   const g = input.guide;
   if (isObj(g)) {

@@ -34,6 +34,7 @@ import {
   Square,
   Type,
   Undo2,
+  Wand2,
   ZoomIn,
 } from 'lucide-react';
 import { countNodes } from '@truestroke/core';
@@ -43,10 +44,12 @@ import { change, objectsOfRole, redoStep, setTool, setTools, setView, undoStep, 
 import { leaveProject, saveProject } from '../state/projects';
 import { carryDrawing } from '../state/templates';
 import { goTo } from '../state/workflow';
+import { setEasy, useEasy, usePhone } from '../state/easy';
 import { surface } from '../canvas/controller';
 import { useViewport } from '../canvas/viewport';
 import { IconButton, Menu, MenuItem } from '../ui/kit';
 import { Logo } from '../ui/Logo';
+import { Easy } from './Easy';
 import { Layers } from './Layers';
 import { DrawPanel, LinesPanel, RefinePanel, ScanPanel } from './panels';
 import { Stage } from './Stage';
@@ -187,6 +190,11 @@ function TopBar() {
           <MenuItem icon={<LayoutTemplate size={15} />} onClick={carryDrawing}>
             Put it in a template…
           </MenuItem>
+          {doc.scan && (
+            <MenuItem icon={<Wand2 size={15} />} onClick={() => setEasy(true)}>
+              Easy view
+            </MenuItem>
+          )}
           <hr />
           <MenuItem icon={<Settings size={15} />} onClick={() => dialog('settings')}>
             Settings
@@ -333,18 +341,6 @@ function Side() {
   );
 }
 
-function usePhone(): boolean {
-  const q = '(max-width: 720px), (max-height: 480px) and (max-width: 960px)',
-    [phone, set] = useState(() => matchMedia(q).matches);
-  useEffect(() => {
-    const m = matchMedia(q),
-      f = () => set(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, []);
-  return phone;
-}
-
 function Status() {
   const zoom = useViewport((v) => v.zoom),
     doc = useDoc(),
@@ -404,6 +400,14 @@ function Status() {
 }
 
 export function Editor() {
+  return useEasy() ? <EasyEditor /> : <FullEditor />;
+}
+function EasyEditor() {
+  useShortcuts();
+  return <Easy />;
+}
+
+function FullEditor() {
   useShortcuts();
   const stage = useEditor((s) => s.stage),
     view = useEditor((s) => s.view),

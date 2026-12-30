@@ -12,9 +12,11 @@ export interface Settings {
   fingerDraws: boolean;
   /** Show the original in blue under new lines. */
   blueUnderlay: boolean;
+  /** The easy view with three steps. Null: on phones only. */
+  easy: boolean | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', workingSize: 2400, autosave: true, fingerDraws: true, blueUnderlay: true };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', workingSize: 2400, autosave: true, fingerDraws: true, blueUnderlay: true, easy: null };
 
 export interface Toast {
   id: number;

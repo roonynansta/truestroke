@@ -52,7 +52,7 @@ it('colours a scanned badge: fill, change, move the light, undo, save', async ()
   await press('Refine these lines');
   await waitFor(() => screen.getByText('What changed'), { timeout: 20_000 });
   await press('Colour it');
-  await waitFor(() => screen.getByRole('radiogroup', { name: 'Texture' }));
+  await waitFor(() => screen.getByRole('radiogroup', { name: 'Logo look' }));
   const d = currentDoc()!,
     at = (x: number, y: number) => tap((x / 1000) * d.width, (y / 1000) * d.height);
 

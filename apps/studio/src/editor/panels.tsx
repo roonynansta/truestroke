@@ -496,11 +496,18 @@ export function LinesPanel() {
 }
 
 function RefineSliders({ p, set }: { p: RefineParams; set: (q: Partial<RefineParams>) => void }) {
+  const tune = (key: keyof RefineParams) => ({ value: p[key] as number, onChange: (v: number) => set({ [key]: v }), onEnd: endMerge });
+  return (
+    <>
+      <Slider label="Smoothness" hint="Irons out the shake of the hand. 0 keeps the traced line." {...tune('strength')} />
+    </>
+  );
+}
+function MoreRefine({ p, set }: { p: RefineParams; set: (q: Partial<RefineParams>) => void }) {
   const unit = pixelUnit(useDoc().width, useDoc().height);
   const tune = (key: keyof RefineParams) => ({ value: p[key] as number, onChange: (v: number) => set({ [key]: v }), onEnd: endMerge });
   return (
     <>
-      <Slider label="Correction strength" hint="How much hand tremor is removed. 0 keeps the traced line." {...tune('strength')} />
       <Slider label="Keep small shapes" hint="Protects deliberate bumps, curls and dents" {...tune('detail')} />
       <Slider label="Keep corners" hint="Higher keeps gentler corners sharp" {...tune('corners')} />
       <Slider
@@ -508,7 +515,7 @@ function RefineSliders({ p, set }: { p: RefineParams; set: (q: Partial<RefinePar
         hint="No point ever moves further than this"
         {...tune('maxDisplacement')}
         min={0.2}
-        max={Math.round(16 * unit)}
+        max={Math.round(24 * unit)}
         step={0.1}
       />
       <Slider
@@ -553,8 +560,22 @@ export function RefinePanel() {
         </>
       }
     >
-      <Section title="Correction">
+      <Section title="Smoothness">
         <RefineSliders p={p} set={setRefine} />
+        {!logo && (
+          <Switch
+            label="Tidy line ends"
+            hint="Closes shapes that are almost closed, leads lines up to the one they meet, and takes off short tails"
+            checked={p.tidyEnds}
+            onChange={(tidyEnds) => {
+              setRefine({ tidyEnds }, tidyEnds ? 'Tidy line ends' : 'Leave line ends');
+              endMerge();
+            }}
+          />
+        )}
+      </Section>
+      <Section title="Fine control" open={false}>
+        <MoreRefine p={p} set={setRefine} />
         <button
           className="btn"
           onClick={() => {
@@ -807,6 +828,7 @@ function SelectionPanel() {
       {chosen.some((o) => !o.text && !o.picture && !o.fill) && (
         <Section title="Refine selection" open={false}>
           <RefineSliders p={own} set={(q) => setOwn({ ...own, ...q })} />
+          <MoreRefine p={own} set={(q) => setOwn({ ...own, ...q })} />
           <button className="btn" onClick={() => refineSelection(own)}>
             Apply to selection
           </button>

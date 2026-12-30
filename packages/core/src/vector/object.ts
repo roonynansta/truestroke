@@ -5,6 +5,7 @@ import type { Path, PathNode } from '../stroke/bezier';
 import { flattenPath, pathBounds } from '../stroke/bezier';
 import type { FillStyle } from '../fill/style';
 import type { TextStyle } from '../text/layout';
+import type { AreaRole } from '../fill/look';
 import type { Trim } from './trim';
 
 /**
@@ -32,6 +33,8 @@ export interface VectorObject {
   fill?: FillStyle;
   /** Filled shapes: an outline and a block behind them. */
   trim?: Trim;
+  /** What a coloured area was taken for when a whole logo was coloured at once. */
+  role?: AreaRole;
   /** Letters: the words and how they are set. Gone once the shapes are changed by hand. */
   text?: TextStyle;
   /** A picture cut out along the shape. */
@@ -138,7 +141,10 @@ export function transformObject(o: VectorObject, m: Matrix, scaleWidth = true): 
   if (o.picture) out.picture = { ...o.picture, place: multiply(m, o.picture.place) };
   if (o.trim && k !== 1) {
     const { outline: a, block: b } = o.trim;
-    out.trim = { ...(a ? { outline: { ...a, width: a.width * k } } : {}), ...(b ? { block: { ...b, x: b.x * k, y: b.y * k } } : {}) };
+    out.trim = {
+      ...(a ? { outline: { ...a, width: a.width * k } } : {}),
+      ...(b ? { block: { ...b, x: b.x * k, y: b.y * k, ...(b.edge ? { edge: { ...b.edge, width: b.edge.width * k } } : {}) } } : {}),
+    };
   }
   return out;
 }

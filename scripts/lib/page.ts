@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Canvas } from '@napi-rs/canvas';
 import { createCanvas, Path2D } from '@napi-rs/canvas';
 import type { FontData, TrueStrokeDocument, VectorObject } from '@truestroke/core';
-import { averageWidth, bandsOf, edgeOf, hasVariableWidth, isPainted, paintFill, pathData, strokeOutline } from '@truestroke/core';
+import { averageWidth, bandsOf, edgeOf, edgePasses, hasVariableWidth, isPainted, paintFill, pathData, strokeOutline } from '@truestroke/core';
 
 const kept = new Map<string, FontData>();
 /** The lettering the app ships. */
@@ -43,18 +43,22 @@ export function drawPage(d: TrueStrokeDocument, k: number, spots = false): Canva
     if (!l.visible || l.type !== 'vector') continue;
     const seen = l.objects.filter((o) => o.visible),
       edge = edgeOf(l);
-    if (edge)
+    for (const pass of edge ? edgePasses(edge) : []) {
+      g.save();
+      g.translate(0, pass.dy);
       for (const o of seen) {
         const [p, rule] = form(o);
-        if (rule) grown(g, p, rule, edge.color, edge.width);
+        if (rule) grown(g, p, rule, pass.color, pass.width);
         else {
-          g.strokeStyle = edge.color;
-          g.lineWidth = averageWidth(o) + edge.width * 2;
+          g.strokeStyle = pass.color;
+          g.lineWidth = averageWidth(o) + pass.width * 2;
           g.lineJoin = g.lineCap = 'round';
           g.stroke(p);
         }
-        for (const b of bandsOf(o)) grown(g, b.loops ? loops(b.loops) : p, b.loops ? 'nonzero' : 'evenodd', edge.color, b.grow + edge.width);
+        for (const b of bandsOf(o)) grown(g, b.loops ? loops(b.loops) : p, b.loops ? 'nonzero' : 'evenodd', pass.color, b.grow + pass.width);
       }
+      g.restore();
+    }
     for (const o of seen) {
       const [p, rule] = form(o);
       g.globalAlpha = o.opacity * l.opacity;

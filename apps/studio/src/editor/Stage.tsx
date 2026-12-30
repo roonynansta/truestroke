@@ -5,6 +5,7 @@ import { fullQuad, isConvexQuad } from '@truestroke/core';
 import { assetBitmap } from '../state/assets';
 import type { SourceName } from '../state/editor';
 import { setView, useDoc, useEditor } from '../state/editor';
+import { useEasy } from '../state/easy';
 import { setGeometry } from '../state/workflow';
 import { CanvasController, surface } from '../canvas/controller';
 import { MOVED_SCALE } from '../canvas/render';
@@ -24,12 +25,13 @@ export function Stage() {
       surface.current = null;
     };
   }, []);
+  const easy = useEasy();
   const label = `Drawing canvas, ${doc.width} by ${doc.height} pixels. ${stage === 'draw' ? 'Use the tools to draw; keyboard shortcuts are listed under Help.' : ''}`;
   return (
     <main className="stage" id="stage">
       <canvas ref={host} tabIndex={0} role="img" aria-label={label} data-testid="canvas" />
       {stage === 'scan' && doc.scan && view.scanView === 'photo' && <Corners />}
-      {stage === 'draw' && tool === 'fill' && view.compare === 'off' && <Lamp />}
+      {stage === 'draw' && tool === 'fill' && view.compare === 'off' && !easy && <Lamp />}
       {view.compare !== 'off' && doc.scan && stage !== 'scan' && <Compare />}
       {!busy && stage === 'scan' && doc.scan && view.scanView === 'page' && !preview && (
         <div className="busy" role="status">
@@ -156,6 +158,7 @@ const SOURCES: { value: SourceName; label: string }[] = [
   { value: 'prepared', label: 'Prepared scan' },
   { value: 'extracted', label: 'Extracted lines' },
   { value: 'refined', label: 'Refined drawing' },
+  { value: 'finished', label: 'Finished picture' },
 ];
 const nameOf = (s: SourceName) => SOURCES.find((q) => q.value === s)!.label;
 
