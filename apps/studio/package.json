@@ -1,6 +1,6 @@
 {
   "name": "@truestroke/studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^6.0.0",
-    "@truestroke/core": "1.0.0",
-    "@truestroke/project-format": "1.0.0",
+    "@truestroke/core": "1.1.0",
+    "@truestroke/project-format": "1.1.0",
     "dexie": "^4.4.7",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

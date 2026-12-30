@@ -24,13 +24,15 @@ The brightness of the paper is estimated cell by cell and smoothed, separately f
 
 **Only on the page** (`extract/surroundings.ts`). Large dark areas that run off the edge of the picture, such as a table or a knee, are ignored together with what they cut off.
 
-**Without the printed lines** (`extract/rules.ts`). Rules, squares and margins are found by following long lines from strip to strip and keeping those that repeat at an even distance. They may lean and bend. Inks laid over each other each take their share of the light, so the printing can be divided out: its usual strength is measured along the line, and only what goes beyond it stays. A stroke that enters on one side and leaves on the other is carried across. On _Auto_ this needs at least five long, evenly spaced lines; _Remove_ settles for three; _Keep_ switches it off.
+**Without the printed lines** (`extract/rules.ts`). Rules, squares and margins are found by following long lines from strip to strip and keeping those that repeat at an even distance. They may lean and bend. Inks laid over each other each take their share of the light, so the printing can be divided out: its usual strength is measured along the line, and only what goes beyond it stays. A stroke that enters on one side and leaves on the other is carried across. On _Auto_ this needs at least five long lines at a steady distance, steadier than a hand rules them, so that a table or a form is not taken apart; _Remove_ settles for three; _Keep_ switches it off.
 
 ### 4. Lines (`extract/skeleton.ts`, `extract/trace.ts`, `extract/contours.ts`)
 
 Areas much thicker than the drawing's usual line become filled shapes. The rest is thinned to a one-pixel skeleton (Zhang-Suen) and read as a graph. Short side twigs are trimmed. At a crossing, the two arms that continue each other best are paired, so an X becomes two lines and not four. Points are then moved to the centre of the ink with sub-pixel accuracy, and each keeps the thickness measured there. The narrow gap between two strokes drawn side by side stays open, unless _Blend passes_ is above 60.
 
 **Pens** (`extract/colors.ts`). Strokes are grouped by the light their ink takes away, whatever the pressure, so one pen gives one colour. A line that runs from one pen into another is cut there. Phones store colour coarsely and turn a thin red line into a grey core with a pink glow, so the colour is gathered over the glow. Black and grey pens get the artist's own dark colour, and pale strokes are pale through their opacity.
+
+**Small marks.** Dust and paper grain leave specks, and so do dots. A speck stays when it stands in a row of at least five like it, at an even distance and about as dark as the pen, as in a dotted line, or when it is as dark as the pen and right beside a longer line, as the dot of an i. Dashes in such a row are never joined. A twig as wide as the pen is an arrow's barb or the arm of a cross and is not trimmed, and a hole that goes down to the bare paper is the eye of a letter and is not filled.
 
 ### Light on dark, and logos (`extract/artwork.ts`)
 
@@ -56,7 +58,7 @@ _Correction strength_ 0 keeps the traced line, apart from pixel stair-steps.
 
 ### 6. Breaks in lines (`stroke/gaps.ts`)
 
-Two loose ends are joined when they are near, point at each other, have similar thickness and, most telling, when faint ink lies between them. Every candidate has a score, and _Readiness to join_ sets how high it must be. Breaks wider than _Widest gap_ always stay open.
+Two loose ends are joined when they are near, point at each other, have similar thickness and, most telling, when faint ink lies between them. Every candidate has a score, and _Readiness to join_ sets how high it must be. Breaks wider than _Widest gap_ always stay open. Across bare paper, only lines much longer than the break are joined: two short marks near each other are two marks.
 
 ## Measurements
 

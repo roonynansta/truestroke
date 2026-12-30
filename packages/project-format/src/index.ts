@@ -80,7 +80,7 @@ export function packProject(bundle: ProjectBundle): Promise<Uint8Array> {
   const manifest: Manifest = {
     format: FORMAT_NAME,
     version: FORMAT_VERSION,
-    app: 'TrueStroke Studio 1.0',
+    app: 'TrueStroke Studio 1.1',
     name: doc.name,
     ...(bundle.createdAt ? { createdAt: bundle.createdAt } : {}),
     modifiedAt: bundle.modifiedAt ?? new Date().toISOString(),
