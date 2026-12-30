@@ -15,12 +15,12 @@ import { arrow, bolt, keep, polygon, rays, ribbon, rounded, shield, star } from 
 
 /** Six sets of colours that keep words readable: `back` and `deep` for the page, `word` and `pop` for lettering, `ink` for edges. */
 export const PALETTES = [
-  { id: 'sun', name: 'Sunset', back: '#ff9a2e', deep: '#d6321f', word: '#ffffff', pop: '#ffe14d', ink: '#24100a' },
-  { id: 'night', name: 'Night', back: '#4353d6', deep: '#12143f', word: '#ffffff', pop: '#ffd23f', ink: '#080a20' },
-  { id: 'grass', name: 'Pitch', back: '#4fbf5a', deep: '#0f5130', word: '#ffffff', pop: '#ffe14d', ink: '#06200f' },
-  { id: 'candy', name: 'Candy', back: '#ff6fae', deep: '#7a2bd6', word: '#ffffff', pop: '#ffe14d', ink: '#24084a' },
-  { id: 'sky', name: 'Sky', back: '#6fd0f5', deep: '#1c56b8', word: '#ffffff', pop: '#ffd23f', ink: '#07183a' },
-  { id: 'coal', name: 'Coal', back: '#5a606d', deep: '#15171c', word: '#ffffff', pop: '#ff5a43', ink: '#050608' },
+  { id: 'sun', name: 'Sunset', back: '#ff9a2e', deep: '#d6321f', word: '#ffffff', pop: '#ffe14d', low: '#a4560f', ink: '#24100a' },
+  { id: 'night', name: 'Night', back: '#4353d6', deep: '#12143f', word: '#ffffff', pop: '#ffd23f', low: '#a4560f', ink: '#080a20' },
+  { id: 'grass', name: 'Pitch', back: '#4fbf5a', deep: '#0f5130', word: '#ffffff', pop: '#ffe14d', low: '#a4560f', ink: '#06200f' },
+  { id: 'candy', name: 'Candy', back: '#ff6fae', deep: '#7a2bd6', word: '#ffffff', pop: '#ffe14d', low: '#a4560f', ink: '#24084a' },
+  { id: 'sky', name: 'Sky', back: '#6fd0f5', deep: '#1c56b8', word: '#ffffff', pop: '#ffd23f', low: '#a4560f', ink: '#07183a' },
+  { id: 'coal', name: 'Coal', back: '#5a606d', deep: '#15171c', word: '#ffffff', pop: '#ff5a43', low: '#94201a', ink: '#050608' },
 ] as const;
 export type Palette = (typeof PALETTES)[number];
 
@@ -150,7 +150,7 @@ const LAYOUTS: Record<TemplateId, Layout> = {
     s.words(
       { value: '1,000', font: 'anton', slant: 6 },
       box(w * 0.05, h * 0.1, w * 0.56, h * 0.46),
-      { material: 'gold', color: p.pop, color2: '#a4560f', raise: 0.35, shine: 0.5 },
+      { material: 'gold', color: p.pop, color2: p.low, raise: 0.35, shine: 0.5 },
       standing(p.ink, h * 0.42, 0.8),
     );
     s.part('front', [polygon([[w * 0.045, h * 0.665], [w * 0.62, h * 0.63], [w * 0.61, h * 0.835], [w * 0.035, h * 0.87]])], { color: p.id === 'coal' ? '#ff5a43' : '#e8342c' }, { outline: { color: p.ink, width: h * 0.012 } }); // prettier-ignore
@@ -236,7 +236,7 @@ const LAYOUTS: Record<TemplateId, Layout> = {
     s.part(
       'back',
       [ellipsePath(m, h * 0.52, w * 0.44, w * 0.44, 1)],
-      { material: 'gold', color: p.pop, color2: '#a4560f', raise: 0.5, shine: 0.7 },
+      { material: 'gold', color: p.pop, color2: p.low, raise: 0.5, shine: 0.7 },
       { outline: { color: p.ink, width: w * 0.012 } },
     );
     s.part('back', [ellipsePath(m, h * 0.52, w * 0.4, w * 0.4, 1)], { color: p.deep });
@@ -292,7 +292,7 @@ const LAYOUTS: Record<TemplateId, Layout> = {
     s.part(
       'back',
       [shield(x, top, wide, tall)],
-      { material: 'gold', color: p.pop, color2: '#9a5a14', raise: 0.6, shine: 0.7 },
+      { material: 'gold', color: p.pop, color2: p.low, raise: 0.6, shine: 0.7 },
       { outline: { color: p.ink, width: h * 0.014 } },
     );
     s.part(
