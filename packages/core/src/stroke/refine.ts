@@ -139,7 +139,7 @@ export function smoothLine(raw: RawPath, p: RefineParams, unit: number, held?: r
       if (corners.every((c) => Math.min(Math.abs(c - k), s.closed ? s.n - Math.abs(c - k) : Infinity) > apart)) corners.push(k);
     corners.sort((a, b) => a - b);
     // Right where a line rests on another, their ink runs together; a bend there is the ink's, not the hand's.
-    const blot = (median(s.w) * 4.5) / s.step;
+    const blot = (median(s.w) * 3) / s.step;
     if (!s.closed && s.n > blot * 3)
       for (let i = corners.length - 1; i >= 0; i--) if ((held?.[0] && corners[i]! < blot) || (held?.[1] && corners[i]! > s.n - 1 - blot)) corners.splice(i, 1);
     if (p.round) dropHalfBows(calm, corners, reach);

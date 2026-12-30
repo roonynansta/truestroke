@@ -37,6 +37,20 @@ describe('line ends', () => {
     // Either untouched, or straight on.
     expect(Math.abs((x - 150) / (y || 1) - 28 / 160)).toBeLessThan(0.03);
   });
+  it('lose a small hook where the ink of two lines runs together, and keep a real corner', () => {
+    const turned = (leg: number) => {
+      const a = line(0, 100, 190, 100).points,
+        b = line(190, 100, 190 + leg * 0.2, 100 + leg).points;
+      return [...a, ...b.slice(3)];
+    };
+    const wall = line(196, 0, 196, 200),
+      hook = tidy([{ points: turned(9), closed: false }, wall]).lines[0]!.points;
+    expect(Math.abs(last(hook)[1]! - 100)).toBeLessThan(1);
+    const floor = line(0, 130, 400, 130),
+      corner = tidy([{ points: turned(30), closed: false }, floor]).lines[0]!.points;
+    expect(last(corner)[0]).toBeGreaterThan(190);
+    expect(last(corner)[1]).toBeCloseTo(130, 0);
+  });
   it('close a shape that almost closes', () => {
     const p: number[] = [];
     for (let a = 0; a <= 348; a += 3) p.push(200 + 100 * Math.cos((a * Math.PI) / 180), 200 + 100 * Math.sin((a * Math.PI) / 180), 4);

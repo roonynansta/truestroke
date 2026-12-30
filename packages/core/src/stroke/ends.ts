@@ -144,14 +144,17 @@ function heading(p: number[], span: number): { x: number; y: number } {
 function hookAt(p: number[], w: number): number {
   let best = 0,
     most = 0.45;
-  for (let k = w * 1.2; k < w * 5; k += w * 0.4) {
+  for (let k = w * 1.2; k < w * 3; k += w * 0.3) {
     const back = shorten(p, k),
       n = back.length,
-      dir = heading(shorten(back, w * 0.6), w * 5),
+      from = shorten(back, w * 0.6),
+      dir = heading(from, w * 5),
+      close = heading(from, w * 2),
       x = p[p.length - 3]! - back[n - 3]!,
       y = p[p.length - 2]! - back[n - 2]!,
       turn = Math.acos(clamp((x * dir.x + y * dir.y) / (Math.hypot(x, y) || 1), -1, 1));
-    if (turn > most) {
+    // Before a hook the line runs evenly. A corner further back is one that was drawn.
+    if (turn > most && close.x * dir.x + close.y * dir.y > 0.94) {
       most = turn;
       best = k + w * 0.6;
     }
@@ -423,7 +426,11 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
     };
     const hook = d < w * 1.5 && long > w * 20 ? hookAt(points, w) : 0,
       past = hook ? ahead(hook, hook * 1.8 + w * 2) : null,
-      { back, bx, by, aim } = past?.aim ? past : ahead(Math.min(long * 0.15, Math.max(0, w * 1.6 - d)), Math.max(d * 3.6, w * 2.6));
+      // A real corner leads somewhere else than straight on would have.
+      { back, bx, by, aim } =
+        past?.aim && Math.hypot(past.aim.x - x, past.aim.y - y) < w * 3
+          ? past
+          : ahead(Math.min(long * 0.15, Math.max(0, w * 1.6 - d)), Math.max(d * 3.6, w * 2.6));
     // Going on straight never meets that line, and turning aside to it would draw a corner nobody drew.
     if (!aim && best.cos < 0.75 && best.d > w * 1.5) return { points, rest: null };
     if (best.d > w * 0.75) led++;
