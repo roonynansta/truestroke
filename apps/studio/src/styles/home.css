@@ -249,6 +249,11 @@
   pointer-events: none;
 }
 
+@media (hover: none) {
+  .start kbd {
+    display: none;
+  }
+}
 @media (max-width: 1180px) {
   .shelf.samples {
     grid-template-columns: repeat(3, minmax(0, 1fr));

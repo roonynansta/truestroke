@@ -83,17 +83,17 @@ describe('logos and flat art', () => {
     const { objects } = extractDrawing(emblem(1000, '#000000', { main: '#ffffff' }), LOGO);
     const nodes = objects.flatMap((o) => o.paths.flatMap((p) => p.nodes));
     for (const [x, y] of [
-      [200, 640],
-      [300, 400],
-      [440, 520],
-      [570, 400],
-      [850, 400],
-      [647, 640],
+      [230, 400],
+      [345, 535],
+      [560, 400],
+      [265, 620],
+      [880, 400],
+      [692, 620],
     ])
       expect(Math.min(...nodes.map((n) => (n.corner ? Math.hypot(n.x - x!, n.y - y!) : Infinity)))).toBeLessThan(1.2);
-    // The N is ten straight sides, so it needs ten points and hardly more.
-    const letter = objects.find((o) => o.paths[0]!.nodes.some((n) => Math.hypot(n.x - 200, n.y - 640) < 2))!;
-    expect(letter.paths[0]!.nodes.length).toBeLessThanOrEqual(14);
+    // The V is seven straight sides, so it needs seven points and hardly more.
+    const letter = objects.find((o) => o.paths[0]!.nodes.some((n) => Math.hypot(n.x - 230, n.y - 400) < 2))!;
+    expect(letter.paths[0]!.nodes.length).toBeLessThanOrEqual(10);
   });
   it('leaves a colour out on request', () => {
     const src = emblem(700, '#101828', { main: '#ffffff', second: '#ff7a00' }),

@@ -36,9 +36,9 @@ export function emblem(size: number, ground: string | null, inks: { main: string
       else g.moveTo(p[0]!, p[1]!);
     g.closePath();
   };
-  shape(inks.main, () => poly(200, 640, 300, 400, 400, 400, 440, 520, 490, 400, 570, 400, 470, 640, 390, 640, 340, 500, 285, 640));
+  shape(inks.main, () => poly(230, 400, 325, 400, 345, 535, 455, 400, 560, 400, 375, 620, 265, 620));
   shape(inks.second ?? inks.main, () => {
-    poly(560, 640, 660, 400, 850, 400, 822, 465, 720, 465, 700, 515, 780, 515, 752, 580, 672, 580, 647, 640);
+    poly(600, 400, 880, 400, 850, 470, 755, 470, 692, 620, 597, 620, 660, 470, 570, 470);
   });
   shape(
     inks.main,

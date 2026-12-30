@@ -705,7 +705,15 @@ function SelectionPanel() {
     editSelected('Make geometric', (o) => (o.kind === 'stroke' ? { ...o, edited: true, paths: o.paths.map((p) => snapPath(p, shape)) } : o));
   return (
     <>
-      <Section title={chosen.length > 1 ? `${chosen.length} strokes selected` : first.kind === 'shape' ? 'Selected shape' : 'Selected stroke'}>
+      <Section
+        title={
+          chosen.length > 1
+            ? `${chosen.length} ${strokes.length ? 'strokes' : 'shapes'} selected`
+            : first.kind === 'shape'
+              ? 'Selected shape'
+              : 'Selected stroke'
+        }
+      >
         <ColorRow value={first.color} onChange={(color) => editSelected('Colour', (o) => ({ ...o, color }), 'color')} />
         {strokes.length > 0 && (
           <Slider

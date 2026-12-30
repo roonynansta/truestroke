@@ -880,8 +880,7 @@ button.save-state:hover {
   }
   :root:has(.editor .side) .toasts {
     left: 50%;
-    top: 96px;
-    bottom: auto;
+    bottom: 66px;
   }
   .stage-tab {
     flex-wrap: wrap;
@@ -949,10 +948,11 @@ button.save-state:hover {
     padding: 7px 10px;
   }
   :root:has(.editor .side) .toasts {
-    left: calc(50% - 110px);
-    top: 50px;
-    bottom: auto;
-    width: min(460px, calc(100vw - 340px));
+    left: auto;
+    right: 8px;
+    bottom: 64px;
+    width: 254px;
+    transform: none;
   }
   .status {
     display: none;
