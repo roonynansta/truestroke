@@ -137,7 +137,7 @@ describe('objects', () => {
     expect(p.nodes[0]!.w).toBeLessThan(3);
     expect(pathFromInput([{ x: 5, y: 5, pressure: 0.5 }], () => 3, 0, 1).nodes).toHaveLength(1);
   });
-  it('snaps to geometry only through the explicit tool', () => {
+  it('snaps to geometry with the explicit tool', () => {
     const wobbly = refineObject(
       createObject({
         kind: 'stroke',

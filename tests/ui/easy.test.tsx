@@ -3,10 +3,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest';
 import { packProject, unpackProject } from '@truestroke/project-format';
 import type { VectorLayer } from '@truestroke/core';
-import { exportPdf, exportSvg, layerByRole } from '@truestroke/core';
+import { exportPdf, exportSvg, isRound, layerByRole } from '@truestroke/core';
 import { App } from '../../apps/studio/src/App';
 import { useApp, DEFAULT_SETTINGS } from '../../apps/studio/src/state/app';
-import { currentDoc, useEditor } from '../../apps/studio/src/state/editor';
+import { currentDoc, undoStep, useEditor } from '../../apps/studio/src/state/editor';
 import { colourLayer } from '../../apps/studio/src/state/colour';
 import { db } from '../../apps/studio/src/state/db';
 import { toScreen, useViewport } from '../../apps/studio/src/canvas/viewport';
@@ -89,6 +89,17 @@ it('goes from a photo to a coloured logo in the easy view', async () => {
   // Smoother lines later on: the colours follow them.
   await press(/Clean/);
   await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+  // The sun half behind the mountain is round, until the switch is turned off; undo brings that back.
+  const round = () => ink().filter((o) => o.kind === 'stroke' && !o.paths[0]!.closed && isRound(o.paths[0]!)).length;
+  expect(round()).toBe(1);
+  const flip = () => screen.getByRole('switch', { name: 'Make circles round' });
+  expect((flip() as HTMLInputElement).checked).toBe(true);
+  await act(async () => {
+    fireEvent.click(flip());
+  });
+  await waitFor(() => expect(round()).toBe(0));
+  await act(async () => undoStep());
+  await waitFor(() => expect(round()).toBe(1));
   await act(async () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Smoothness' }), { target: { value: '85' } });
     await new Promise((r) => setTimeout(r, 600));

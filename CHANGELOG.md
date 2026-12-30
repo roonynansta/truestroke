@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - not released yet
+
+- A line plainly meant as a circle comes out truly round, also when something hides a part of it, like a sun behind a hill. Ovals, faces, clouds and letters keep their shape. **Make circles round** under Smoothness turns it off
+- Bows in block letters, as in B and R, are round all the way instead of half round and half angular
+- Lines that meet no longer end in a small hook, and two lines that run together no longer make a thick spot
+
 ## 1.2.0 - not released yet
 
 **Curves**

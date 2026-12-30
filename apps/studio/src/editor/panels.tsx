@@ -512,7 +512,7 @@ function MoreRefine({ p, set }: { p: RefineParams; set: (q: Partial<RefineParams
       <Slider label="Keep corners" hint="Higher keeps gentler corners sharp" {...tune('corners')} />
       <Slider
         label="Furthest move, px"
-        hint="No point ever moves further than this"
+        hint="No point ever moves further than this, apart from circles that are made round"
         {...tune('maxDisplacement')}
         min={0.2}
         max={Math.round(24 * unit)}
@@ -562,6 +562,17 @@ export function RefinePanel() {
     >
       <Section title="Smoothness">
         <RefineSliders p={p} set={setRefine} />
+        {!logo && (
+          <Switch
+            label="Make circles round"
+            hint="A line plainly meant as a circle becomes a true one, also when part of it is hidden. Ovals, faces and other shapes stay as you drew them"
+            checked={p.round}
+            onChange={(round) => {
+              setRefine({ round }, round ? 'Make circles round' : 'Leave circles as drawn');
+              endMerge();
+            }}
+          />
+        )}
         {!logo && (
           <Switch
             label="Tidy line ends"

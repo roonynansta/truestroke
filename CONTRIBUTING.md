@@ -7,7 +7,7 @@ Thank you for helping. TrueStroke has one promise, and every change is held to i
 1. No generative AI touches a drawing.
 2. No drawing leaves the device.
 3. Every change to a drawing can be undone, and the original photo is never altered.
-4. Shapes are never swapped for perfect ones.
+4. A shape keeps its form. The one exception is a line that anyone would call a circle: it comes out round. In doubt it stays as drawn, a switch turns this off, and the traced line is always kept.
 5. No button that does nothing, and no result that was not computed.
 
 ## Getting started

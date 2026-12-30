@@ -15,6 +15,7 @@ export * from './stroke/bezier';
 export * from './stroke/corners';
 export * from './stroke/refine';
 export * from './stroke/gaps';
+export * from './stroke/circle';
 export * from './stroke/ends';
 export * from './stroke/pipeline';
 export * from './vector/object';

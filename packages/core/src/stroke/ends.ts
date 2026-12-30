@@ -140,6 +140,25 @@ function heading(p: number[], span: number): { x: number; y: number } {
   return { x: dx / d, y: dy / d };
 }
 
+/** Length of a short hook at the very finish, where the ink of two lines runs together and a tracer turns aside. 0 for none. */
+function hookAt(p: number[], w: number): number {
+  let best = 0,
+    most = 0.45;
+  for (let k = w * 1.2; k < w * 5; k += w * 0.4) {
+    const back = shorten(p, k),
+      n = back.length,
+      dir = heading(shorten(back, w * 0.6), w * 5),
+      x = p[p.length - 3]! - back[n - 3]!,
+      y = p[p.length - 2]! - back[n - 2]!,
+      turn = Math.acos(clamp((x * dir.x + y * dir.y) / (Math.hypot(x, y) || 1), -1, 1));
+    if (turn > most) {
+      most = turn;
+      best = k + w * 0.6;
+    }
+  }
+  return best;
+}
+
 function leadTo(p: number[], x: number, y: number): number[] {
   const n = p.length,
     ax = p[n - 3]!,
@@ -361,7 +380,7 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
         stops = !l.closed && Math.min(Math.hypot(l.points[0]! - q.x, l.points[1]! - q.y), Math.hypot(l.points[m - 3]! - q.x, l.points[m - 2]! - q.y)) < w;
       // Two lines that stop side by side, such as whiskers, are not heading for each other.
       if (stops && cos < 0.75 && q.d > w * 1.5) continue;
-      const cost = q.d / cos + (stops ? w * 1.5 : 0);
+      const cost = q.d / cos + (stops ? w * 2.5 : 0);
       if (!best || cost < best.cost) best = { line: s.line, cost, d: q.d, cos };
     }
     // A tail beyond a crossing, unless going on to the next line is the shorter way.
@@ -386,18 +405,25 @@ export function tidyEnds<T extends RawPath>(input: T[], o: EndOptions): Tidied<T
     }
     if (!best) return { points, rest: null };
     // Skeletons bend where two pens' widths of ink meet, so a resting end is taken back a little and led on straight.
-    const back = shorten(points, Math.min(long * 0.15, Math.max(0, w * 1.6 - best.d))),
-      bx = back[back.length - 3]!,
-      by = back[back.length - 2]!,
-      to = heading(back, Math.max(12, w * 4));
-    const far = Math.max(best.d * 3.6, w * 2.6);
-    let aim: { x: number; y: number; t: number } | null = null;
-    const ray = [bx, by, bx + to.x * far, by + to.y * far] as const;
-    for (const s of near.around(ray[0], ray[1], ray[2], ray[3], 1)) {
-      if (s.line !== best.line) continue;
-      const c = crossing(ray, near.seg(s));
-      if (c && c.t >= 0 && c.t <= 1 && (!aim || c.t < aim.t)) aim = { x: bx + to.x * far * c.t, y: by + to.y * far * c.t, t: c.t };
-    }
+    const { line, d } = best;
+    /** Where the line lands when its last `cut` pixels are taken off and it goes straight on for up to `far`. */
+    const ahead = (cut: number, far: number) => {
+      const back = shorten(points, cut),
+        bx = back[back.length - 3]!,
+        by = back[back.length - 2]!,
+        to = heading(back, Math.max(12, w * 4)),
+        ray = [bx, by, bx + to.x * far, by + to.y * far] as const;
+      let aim: { x: number; y: number; t: number } | null = null;
+      for (const s of near.around(ray[0], ray[1], ray[2], ray[3], 1)) {
+        if (s.line !== line) continue;
+        const c = crossing(ray, near.seg(s));
+        if (c && c.t >= 0 && c.t <= 1 && (!aim || c.t < aim.t)) aim = { x: bx + to.x * far * c.t, y: by + to.y * far * c.t, t: c.t };
+      }
+      return { back, bx, by, aim };
+    };
+    const hook = d < w * 1.5 && long > w * 20 ? hookAt(points, w) : 0,
+      past = hook ? ahead(hook, hook * 1.8 + w * 2) : null,
+      { back, bx, by, aim } = past?.aim ? past : ahead(Math.min(long * 0.15, Math.max(0, w * 1.6 - d)), Math.max(d * 3.6, w * 2.6));
     // Going on straight never meets that line, and turning aside to it would draw a corner nobody drew.
     if (!aim && best.cos < 0.75 && best.d > w * 1.5) return { points, rest: null };
     if (best.d > w * 0.75) led++;

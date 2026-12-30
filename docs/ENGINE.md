@@ -44,7 +44,7 @@ A picture is looked at once when it is imported, before anything is traced.
 
 **When it cannot be right.** If more than 45% of the page would become ink, nothing is traced. The Lines step says so and offers the likely fixes, or tracing it anyway.
 
-### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/fair.ts`, `stroke/ends.ts`, `stroke/bezier.ts`)
+### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/circle.ts`, `stroke/fair.ts`, `stroke/ends.ts`, `stroke/bezier.ts`)
 
 This is the part that must not redraw your art.
 
@@ -53,8 +53,22 @@ This is the part that must not redraw your art.
 3. **Where the strip would leave your line, it is made softer.** The line has a band around it, set by _Smoothness_ and narrower for small shapes. Wherever the strip strays out of the band, it is softened there until it follows your line again. That is how a wobble goes and a bend stays.
 4. **Movement is capped.** No point may move further than _Furthest move_.
 5. **The result is checked.** If the enclosed area or the overall size of a line changed by more than 3%, the correction of that line is reduced until it has not.
-6. **Line ends are tidied.** An end that stops just short of a line it points at runs on to it. A tail that sticks out beyond a crossing goes. Two ends of an almost closed shape meet. _Tidy line ends_ switches this off.
+6. **Line ends are tidied.** An end that stops just short of a line it points at runs on to it. A tail that sticks out beyond a crossing goes. Two ends of an almost closed shape meet. _Tidy line ends_ switches this off. Where two lines run together their ink looks like one thick line; that stretch gets the thickness of the rest.
 7. **Curves are fitted** (Schneider's method) with as few points as the tolerance allows. Thickness is carried along.
+
+**Circles.** A line that was plainly meant as a circle is laid on a true one (`stroke/circle.ts`). The circle that fits the line best is found with the ends left out, since those hook, overlap or stop short. The line has to follow it all the way, be about as wide as it is high, not be drawn out to one side, and have no corners. An open line counts only if its ends meet, or if both rest on other lines: then it is a circle behind something, like a sun behind a hill, and it ends exactly where it meets what hides it. A C, a crescent and a smile stay open, and rings as small as a letter o are left alone. A bow that is half round and half angular, like the bowls of a B in block letters, loses its soft corners for the same reason. _Make circles round_ switches both off, and this is the one place where a point may move further than _Furthest move_.
+
+The limits were set on 23,000 drawings from the [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) collection, which people drew in seconds with a mouse or a finger. The longest line of each was judged on its own:
+
+| Drawn as                         | Made round |
+| -------------------------------- | ---------: |
+| Circle, clock, wheel, basketball | 23% to 26% |
+| Face, sun                        | 14% to 15% |
+| Onion, moon, apple, potato       |   3% to 6% |
+| Pear, bread                      | below 0.5% |
+| Octagon, hexagon, square, cloud  |         0% |
+
+Most of those quick circles are far from round, and those are left alone on purpose. The apples and potatoes that were made round are the ones drawn as a circle.
 
 _Smoothness_ 0 keeps the traced line, apart from pixel stair-steps.
 
@@ -102,16 +116,16 @@ F1 is the balance between lines found and lines invented; 100 is perfect. A poin
 | ------------------ | -------------------: | ------------: | ---------: |
 | Asymmetric head    |                100.0 |         100.0 |      100.0 |
 | Cartoon face       |                 99.7 |          97.1 |      100.0 |
-| Fine pencil        |                 99.2 |          99.8 |       99.9 |
+| Fine pencil        |                 99.2 |          99.8 |      100.0 |
 | Thick ink          |                 86.1 |          83.1 |       93.3 |
 | Technical          |                 96.3 |         100.0 |      100.0 |
-| Crosshatching      |                 82.2 |          99.9 |       99.3 |
+| Crosshatching      |                 82.2 |          99.9 |       99.6 |
 | Intentional gaps   |                100.0 |         100.0 |      100.0 |
 | Accidental gaps    |                100.0 |         100.0 |       99.8 |
 | Uneven light       |                 74.7 |          92.9 |       97.0 |
 | Variable thickness |                100.0 |         100.0 |      100.0 |
-| Overlapping passes |                 99.6 |          99.6 |       89.8 |
-| **Mean**           |             **94.3** |      **97.5** |   **98.1** |
+| Overlapping passes |                 99.6 |          99.6 |       96.1 |
+| **Mean**           |             **94.3** |      **97.5** |   **98.7** |
 
 On overlapping passes TrueStroke scores lower than the simple methods. Its _Rough_ mode blends several passes into one line on purpose, so some of the original passes count as missing. On uneven light, the hard edge of a shadow still leaves a few false lines. The angled photo is left out because its lines are in the photo's own perspective; integration tests cover it.
 

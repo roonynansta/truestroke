@@ -194,6 +194,17 @@ function CleanSheet({ next, crop, ready }: { next: () => void; crop: () => void;
           <span>Very smooth</span>
         </small>
       </div>
+      {!logo && (
+        <Switch
+          label="Make circles round"
+          checked={refine.round}
+          disabled={!ready}
+          onChange={(round) => {
+            setRefine({ round }, round ? 'Make circles round' : 'Leave circles as drawn');
+            endMerge();
+          }}
+        />
+      )}
       <div className="easy-row">
         {!logo && (
           <Segments

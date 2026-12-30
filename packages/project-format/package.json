@@ -1,6 +1,6 @@
 {
   "name": "@truestroke/project-format",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -10,7 +10,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@truestroke/core": "1.2.0",
+    "@truestroke/core": "1.2.1",
     "fflate": "^0.8.4"
   }
 }

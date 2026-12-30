@@ -5,6 +5,8 @@ import type { Path } from './bezier';
 import { fitPath } from './bezier';
 import type { Samples } from './polyline';
 import { fairCurve } from './fair';
+import { between, onCircle, roundOf, roundPath } from './circle';
+import type { Round } from './circle';
 import { resample, smoothVar, smoothWidths } from './polyline';
 
 export interface RefineParams {
@@ -16,7 +18,7 @@ export interface RefineParams {
   corners: number;
   /** A side between two corners that strays less than this from a straight line becomes one, in canvas pixels. 0 is off. */
   straight: number;
-  /** Furthest any point may move, in canvas pixels. */
+  /** Furthest any point may move, in canvas pixels. A line that is made a true circle is the exception. */
   maxDisplacement: number;
   /** 0..100: how long a wobble can be and still be ironed out. */
   smoothness: number;
@@ -31,6 +33,8 @@ export interface RefineParams {
   uniformWidth: number;
   /** Lead ends up to the line they are heading for, take off short tails and close almost closed lines. */
   tidyEnds: boolean;
+  /** Make a line that was plainly meant as a circle a true one. */
+  round: boolean;
   gaps: boolean;
   /** Longest break that may be bridged, in canvas pixels. */
   maxGap: number;
@@ -51,6 +55,7 @@ export const DEFAULT_REFINE: RefineParams = {
   widthScale: 1,
   uniformWidth: 3,
   tidyEnds: true,
+  round: true,
   gaps: true,
   maxGap: 22,
   gapSensitivity: 60,
@@ -103,7 +108,9 @@ const LIMITS = { area: 0.03, bounds: 0.03 };
  *  6. Fit Bezier curves with as few points as the tolerance allows.
  */
 export function refineLine(raw: RawPath, p: RefineParams, unit: number): RefineResult {
-  return fitLine(smoothLine(raw, p, unit), p, unit);
+  const l = smoothLine(raw, p, unit);
+  makeRound(l, p, unit);
+  return fitLine(l, p, unit);
 }
 
 /** A line after correction, before curves are fitted to it. */
@@ -113,9 +120,11 @@ export interface SmoothLine {
   corners: number[];
   reach: number;
   applied: number;
+  /** Set when the line was plainly meant as a circle; `after` then lies on it. */
+  round?: Round;
 }
 
-export function smoothLine(raw: RawPath, p: RefineParams, unit: number): SmoothLine {
+export function smoothLine(raw: RawPath, p: RefineParams, unit: number, held?: readonly [boolean, boolean]): SmoothLine {
   const spacing = Math.max(0.75, 1.2 * unit);
   const s = resample(raw.points, raw.closed, spacing);
   const strength = clamp(p.strength / 100, 0, 1);
@@ -129,6 +138,11 @@ export function smoothLine(raw: RawPath, p: RefineParams, unit: number): SmoothL
     for (const k of findKinks(calm, Math.round((34 * unit + median(s.w) * 0.5) / s.step), p.corners / 100))
       if (corners.every((c) => Math.min(Math.abs(c - k), s.closed ? s.n - Math.abs(c - k) : Infinity) > apart)) corners.push(k);
     corners.sort((a, b) => a - b);
+    // Right where a line rests on another, their ink runs together; a bend there is the ink's, not the hand's.
+    const blot = (median(s.w) * 4.5) / s.step;
+    if (!s.closed && s.n > blot * 3)
+      for (let i = corners.length - 1; i >= 0; i--) if ((held?.[0] && corners[i]! < blot) || (held?.[1] && corners[i]! > s.n - 1 - blot)) corners.splice(i, 1);
+    if (p.round) dropHalfBows(calm, corners, reach);
   }
   if (p.straight > 0) seatCorners(s, corners, raw);
   const widths = refineWidths(s, p, unit);
@@ -159,8 +173,30 @@ export function smoothLine(raw: RawPath, p: RefineParams, unit: number): SmoothL
 export function fitLine(l: SmoothLine, p: RefineParams, unit: number): RefineResult {
   const strength = clamp(p.strength / 100, 0, 1);
   const tolerance = lerp(0.35, 2.4, Math.pow(p.simplify / 100, 1.5)) * Math.max(0.6, unit) * (strength ? 1 : 0.8);
-  const path = fitPath(l.after, l.corners, tolerance, lerp(0.3, 1.4, p.simplify / 100) * Math.max(0.6, unit));
-  return { path, metrics: measure(l.before, l.after, l.corners, l.reach, p, l.applied) };
+  const path = l.round ? roundPath(l.round, l.after.w) : fitPath(l.after, l.corners, tolerance, lerp(0.3, 1.4, p.simplify / 100) * Math.max(0.6, unit));
+  return { path, metrics: measure(l.before, l.after, l.corners, l.reach, p, l.applied, l.round) };
+}
+
+/** Turns a line that was plainly meant as a circle into one. `held` says which of its ends rest on another line. */
+export function makeRound(l: SmoothLine, p: RefineParams, unit: number, held?: readonly [boolean, boolean]): boolean {
+  if (!p.round || p.strength <= 0 || p.straight > 0) return false;
+  const sigma = (3 * unit) / l.before.step,
+    { before } = l,
+    round = roundOf({ ...before, x: smoothVar(before.x, sigma, before.closed), y: smoothVar(before.y, sigma, before.closed) }, unit, held, p.corners / 100);
+  if (!round) return false;
+  layRound(l, round);
+  return true;
+}
+
+function layRound(l: SmoothLine, round: Round): void {
+  l.round = round;
+  l.after = onCircle(round, l.after);
+  l.corners = [];
+}
+
+/** Lets a part of a circle run from one point to another. */
+export function spanRound(l: SmoothLine, a: { x: number; y: number }, b: { x: number; y: number }): void {
+  if (l.round) layRound(l, between(l.round, a.x, a.y, b.x, b.y));
 }
 
 /** Moves one end of a corrected line to a point, letting the move fade out along the line. */
@@ -176,6 +212,40 @@ export function pullEnd(l: SmoothLine, end: 0 | 1, x: number, y: number, over: n
     s.x[at(k)] = s.x[at(k)]! + dx * f;
     s.y[at(k)] = s.y[at(k)]! + dy * f;
   }
+}
+
+/**
+ * A bow that is drawn half round and half angular, like the bowls of a B in block letters, was meant to be round all the
+ * way: its soft corners go. A shape whose turns are all corners, like a stop sign, has nothing round about it and keeps them.
+ */
+function dropHalfBows(s: Samples, corners: number[], reach: number): void {
+  const m = corners.length,
+    { n, x, y } = s;
+  if (m < 3) return;
+  const r = Math.max(2, Math.round(reach * 1.3)),
+    at = (i: number) => (s.closed ? ((i % n) + n) % n : clamp(i, 0, n - 1)),
+    way = (i: number, d: number) => Math.atan2(y[at(i + d)]! - y[at(i)]!, x[at(i + d)]! - x[at(i)]!),
+    wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)),
+    turn = corners.map((c) => wrap(way(c, r) - way(c - r, r))),
+    soft = turn.map((t) => Math.abs(t) < 0.95),
+    gone = new Set<number>();
+  const hard = turn.flatMap((_, i) => (soft[i] ? [] : [i]));
+  hard.forEach((a, h) => {
+    if (!s.closed && h + 1 >= hard.length) return;
+    const b = h + 1 < hard.length ? hard[h + 1]! : hard[0]! + m,
+      inside = Array.from({ length: b - a - 1 }, (_, i) => (a + 1 + i) % m);
+    if (!inside.length || inside.some((i) => Math.sign(turn[i]!) !== Math.sign(turn[inside[0]!]!))) return;
+    const from = corners[a]!,
+      to = corners[b % m]! + (b >= m ? n : 0);
+    let whole = 0;
+    for (let k = from + 1; k + 2 * r < to; k += r) whole += wrap(way(k + r, r) - way(k, r));
+    const sharp = inside.reduce((q, i) => q + turn[i]!, 0),
+      sign = Math.sign(sharp);
+    // The bow turns through a good deal more than its corners do, all of it one way. One that goes further round than a
+    // half is a box or the like, not a bow.
+    if (whole * sign > 2 && whole * sign < 3.5 && (whole - sharp) * sign > 0.6) for (const i of inside) gone.add(corners[i]!);
+  });
+  for (let i = m - 1; i >= 0; i--) if (gone.has(corners[i]!)) corners.splice(i, 1);
 }
 
 /** Even sampling steps over the very tip of a corner. This puts the sample back on it. */
@@ -387,11 +457,13 @@ function bending(s: Samples): number {
   return e;
 }
 
-function measure(before: Samples, after: Samples, corners: number[], reach: number, p: RefineParams, applied: number): RefineMetrics {
+function measure(before: Samples, after: Samples, corners: number[], reach: number, p: RefineParams, applied: number, round?: Round): RefineMetrics {
   let max = 0,
     sum = 0;
   for (let i = 0; i < before.n; i++) {
-    const d = Math.hypot(after.x[i]! - before.x[i]!, after.y[i]! - before.y[i]!);
+    const d = round
+      ? Math.abs(Math.hypot(before.x[i]! - round.x, before.y[i]! - round.y) - round.r)
+      : Math.hypot(after.x[i]! - before.x[i]!, after.y[i]! - before.y[i]!);
     sum += d;
     if (d > max) max = d;
   }

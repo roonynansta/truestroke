@@ -1,3 +1,4 @@
+import { circleFit } from '../stroke/circle';
 import type { Point } from '../types';
 import { clamp } from '../math';
 import type { Path } from '../stroke/bezier';
@@ -120,7 +121,7 @@ export function snapPath(p: Path, shape: SnapShape): Path {
     }
     return { nodes: [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)].map((k) => node(k.x, k.y, w, true)), closed: true };
   }
-  const circle = fitCircle(s.x, s.y);
+  const circle = circleFit(s.x, s.y);
   if (shape === 'circle') return circle ? ellipsePath(circle.x, circle.y, circle.r, circle.r, w) : p;
   if (shape === 'ellipse') {
     const m = back((u0 + u1) / 2, (v0 + v1) / 2);
@@ -145,32 +146,6 @@ export function snapPath(p: Path, shape: SnapShape): Path {
     return k;
   });
   return { nodes, closed: false };
-}
-
-function fitCircle(x: Float64Array, y: Float64Array): { x: number; y: number; r: number } | null {
-  const n = x.length;
-  const mx = x.reduce((a, b) => a + b, 0) / n,
-    my = y.reduce((a, b) => a + b, 0) / n;
-  let suu = 0,
-    svv = 0,
-    suv = 0,
-    a = 0,
-    b = 0;
-  for (let i = 0; i < n; i++) {
-    const u = x[i]! - mx,
-      v = y[i]! - my,
-      q = u * u + v * v;
-    suu += u * u;
-    svv += v * v;
-    suv += u * v;
-    a += u * q;
-    b += v * q;
-  }
-  const det = suu * svv - suv * suv;
-  if (Math.abs(det) < 1e-9) return null;
-  const cu = (a * svv - b * suv) / (2 * det),
-    cv = (b * suu - a * suv) / (2 * det);
-  return { x: mx + cu, y: my + cv, r: Math.sqrt(cu * cu + cv * cv + (suu + svv) / n) };
 }
 
 /**
