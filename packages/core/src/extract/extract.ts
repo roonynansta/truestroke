@@ -436,14 +436,14 @@ function isPrintResidue(r: RawPath, touched: Uint8Array, ink: Gray, channels: In
     length = Math.hypot(dx, dy);
   const upright = printed.lines.filter((l) => l.upright).length > printed.lines.length / 2;
   const along = length > 0 && Math.abs(upright ? dx : dy) < length * 0.2;
-  if (on > n * 0.6) {
-    // On squared paper most of the page is near a printed line, so a mark's own strength decides, and its whole
-    // length: a box ends where it began.
-    let whole = 0;
-    for (let i = 1; i < n; i++) whole += Math.hypot(r.points[i * 3]! - r.points[i * 3 - 3]!, r.points[i * 3 + 1]! - r.points[i * 3 - 2]!);
-    return median(dark) < high && (along || whole < 12 * unit);
-  }
+  // The whole way it goes, not only from end to end: a box ends where it began.
+  let whole = 0;
+  for (let i = 1; i < n; i++) whole += Math.hypot(r.points[i * 3]! - r.points[i * 3 - 3]!, r.points[i * 3 + 1]! - r.points[i * 3 - 2]!);
+  // On squared paper most of the page is near a printed line, so a mark's own strength decides, and its length.
+  if (on > n * 0.6) return median(dark) < high && (along || whole < 12 * unit);
   const color = planes.map((q) => median(q)) as [number, number, number];
+  // A pen of the printing's own colour is as a rule much stronger than the printing.
+  if (length < whole * 0.85 || Math.hypot(...color) > Math.hypot(...printed.color) * 2 + 10) return false;
   return along && length < 90 * unit && inkDistance(inkDirection(color), inkDirection(printed.color)) < 0.16;
 }
 

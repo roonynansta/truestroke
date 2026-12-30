@@ -152,3 +152,30 @@ describe('lines ruled by hand', () => {
     expect(objects.flatMap((o) => o.raw ?? []).filter((r) => Math.abs(r.points[0]! - r.points[r.points.length - 3]!) > 400)).toHaveLength(6);
   });
 });
+
+describe('where the printing stops', () => {
+  /** Pale rules that end at `end(k)`, and a pen drawing of two circles, one of them far to the right. */
+  const ruled = (end: (k: number) => number) => {
+    const page = draw(
+      [],
+      [
+        [160, 210, 60],
+        [520, 210, 60],
+      ],
+    );
+    for (let k = 0; k < 17; k++)
+      for (let x = 0; x < end(k); x++)
+        for (const y of [20 + k * 24, 21 + k * 24]) {
+          const i = (y * W + x) * 4;
+          for (let c = 0; c < 3; c++) page.data[i + c] = Math.min(page.data[i + c]!, 205);
+        }
+    return extractDrawing(page, DEFAULT_EXTRACT);
+  };
+  const right = (o: ReturnType<typeof ruled>) => o.objects.flatMap((q) => q.raw ?? []).filter((r) => r.points[0]! > 440).length;
+
+  it('keeps the drawing past rules that fade away one here, one there', () => {
+    const o = ruled((k) => 330 + ((k * 53) % 90));
+    expect(o.stats.printedLines).toBeGreaterThan(10);
+    expect(right(o)).toBeGreaterThan(0);
+  });
+});
