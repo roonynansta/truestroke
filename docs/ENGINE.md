@@ -123,6 +123,8 @@ Median of three runs on the cat drawing, in Node 22 on a shared 4-core 2.3 GHz X
 | 2048 x 2048 |                1.3 s |  2.6 s | 0.06 s |  4.0 s |
 | 4000 x 3000 |                3.7 s |  6.7 s | 0.05 s | 10.5 s |
 
+In a real browser it takes longer, because the file is also decoded and the results are stored: 9.9 s for 2048 x 2048, in Chromium on GitHub's Linux machine. `npm run test:speed` measures it.
+
 The app works at 2400 px on the long side unless told otherwise, and runs all of this in a worker, so the screen stays responsive and a running job can be stopped.
 
 ## Where it struggles

@@ -86,6 +86,7 @@ scripts                   Test drawings, benchmark, contact sheets
 - [Architecture](docs/ARCHITECTURE.md): the app, its state, and why it is built this way
 - [Project file format](docs/PROJECT_FORMAT.md)
 - [Accessibility](docs/ACCESSIBILITY.md)
+- [Delivery report for 1.0](docs/DELIVERY_REPORT.md)
 
 ## Files
 
