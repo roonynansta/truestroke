@@ -54,3 +54,19 @@ for (const [name, viewport] of Object.entries(SCREENS))
       expect(small).toBe(0);
     });
   });
+
+for (const name of ['phone', 'phone sideways'] as const)
+  test.describe(`${name}, a drawing without a photo`, () => {
+    test.use({ viewport: SCREENS[name], hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    test('undo, export and the menu stay in the top bar', async ({ page }) => {
+      await page.goto('./');
+      await button(page, /New blank drawing/).tap();
+      await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).tap();
+      for (const b of [/^Undo/, 'Export', 'More']) {
+        await expect(button(page, b)).toBeInViewport({ ratio: 1 });
+        expect((await button(page, b).boundingBox())!.y).toBeLessThan(12);
+      }
+      await button(page, 'Export').tap();
+      await expect(page.getByRole('dialog', { name: 'Export' })).toBeInViewport({ ratio: 0.98 });
+    });
+  });

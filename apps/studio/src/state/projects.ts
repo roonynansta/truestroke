@@ -21,7 +21,10 @@ const countStrokes = (d: TrueStrokeDocument) => d.layers.reduce((s, l) => s + (l
 
 async function thumbnail(d: TrueStrokeDocument): Promise<Blob | null> {
   try {
-    return await toBlob(await renderDocument(d, { maxSide: 420, quick: true, background: d.background === 'transparent' ? '#ffffff' : d.background }), 'image/png');
+    return await toBlob(
+      await renderDocument(d, { maxSide: 420, quick: true, background: d.background === 'transparent' ? '#ffffff' : d.background }),
+      'image/png',
+    );
   } catch {
     return null;
   }

@@ -71,7 +71,7 @@ function Steps() {
     colouring = useEditor((s) => s.stage === 'draw' && s.tool === 'fill'),
     busy = useEditor((s) => !!s.busy),
     hasScan = useDoc().scan !== null;
-  if (!hasScan) return <span />;
+  if (!hasScan) return <span className="steps" />;
   return (
     <nav className="steps" aria-label="Steps">
       {STEPS.map((s) => (
@@ -195,6 +195,9 @@ function TopBar() {
             Keyboard shortcuts
           </MenuItem>
         </Menu>
+        <IconButton className="phone-only" label="Export" onClick={() => dialog('export')}>
+          <Download size={17} />
+        </IconButton>
         <button className="btn primary hide-phone" style={{ marginLeft: 6 }} onClick={() => dialog('export')}>
           <Download size={14} />
           Export
@@ -405,11 +408,12 @@ export function Editor() {
   const stage = useEditor((s) => s.stage),
     view = useEditor((s) => s.view),
     phone = usePhone();
-  const online = useOnline();
+  const online = useOnline(),
+    steps = useDoc().scan !== null;
   return (
     <div className="editor">
       <TopBar />
-      {phone && (
+      {phone && steps && (
         <div className="steps-row">
           <Steps />
         </div>

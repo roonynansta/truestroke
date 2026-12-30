@@ -47,7 +47,7 @@ test('a thumbnail from a template: words, a drawing, paint and a PNG', async ({ 
   await page.keyboard.press('ControlOrMeta+s');
   await expect(button(page, 'Saved in this browser')).toBeVisible({ timeout: 40_000 });
   await page.reload();
-  await page.getByRole('button', { name: /^Open (?!sample)/ }).first().click();
+  await page.getByRole('button', { name: /^Open Big words/ }).click();
   await expect(button(page, 'Hide emblem')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('How it looks small')).toBeVisible();
 });

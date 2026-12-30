@@ -969,6 +969,17 @@ button.save-state:hover {
     display: none;
   }
 }
+@media (max-width: 720px) and (min-height: 481px) {
+  /* Nothing scanned, no steps to go through: the row goes to the drawing. */
+  .editor:not(:has(.steps-row)) {
+    grid-template: 'top' 46px 'stage' minmax(0, 1fr) 'side' auto 'rail' auto / minmax(0, 1fr);
+  }
+}
+@media (min-width: 721px) and (min-height: 481px), (min-width: 961px) {
+  .phone-only {
+    display: none !important;
+  }
+}
 /* Phone held sideways: sheet moves beside the drawing */
 @media (max-height: 480px) and (max-width: 960px) {
   .editor {
