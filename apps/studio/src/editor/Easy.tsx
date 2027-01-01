@@ -272,7 +272,7 @@ function ColourSheet({ next, ready }: { next: () => void; ready: boolean }) {
     );
   return (
     <>
-      <p>{colourLayer(doc)?.objects.length ? 'Pick a colour set, or tap a part of the picture.' : 'Pick a colour set.'}</p>
+      <p>{colourLayer(doc)?.objects.length || hasOwnColours(doc) ? 'Tap a part of the picture to change it, or pick a colour set.' : 'Pick a colour set.'}</p>
       <ThemeCards />
       <button className="btn primary big" disabled={!ready} onClick={next}>
         Finish it
