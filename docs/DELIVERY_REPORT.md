@@ -42,7 +42,7 @@ HEIC photos, DXF and layered PSD export, brush tilt, plugins, local machine lear
 - **Try it:** the private page "TrueStroke Studio", which leaves out offline use
 - **Built app:** `truestroke-web-build.zip` in the project files, or `npm run build`, which writes `apps/studio/dist`
 
-When this report was written, nothing was public and MIT was proposed. On 2 January 2027 the repository was made public under the MIT licence, with the app at [roonynansta.github.io/truestroke](https://roonynansta.github.io/truestroke/).
+When this report was written, nothing was public and MIT was proposed. On 2 January 2027 the repository was made public under the MIT licence, with the app at [roonynansta.github.io/truestroke](https://roonynansta.github.io/truestroke/). Some internet providers do not reach GitHub Pages, so there is a second copy at [truestroke-five.vercel.app](https://truestroke-five.vercel.app/).
 
 ## Screenshots
 

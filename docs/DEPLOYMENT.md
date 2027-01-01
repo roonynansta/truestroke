@@ -22,6 +22,12 @@ The app at [roonynansta.github.io/truestroke](https://roonynansta.github.io/true
 
 To do the same in a copy of this repository, choose **Settings > Pages > Source: GitHub Actions** once.
 
+## Vercel
+
+Some internet providers do not reach GitHub Pages, so a second copy is at [truestroke-five.vercel.app](https://truestroke-five.vercel.app/). It is a finished build put there by hand, so it does not change by itself: after a new version, run `npm run build` and drop the folder `apps/studio/dist` onto the project's page on Vercel.
+
+To have your own copy updated after every push, import the repository on Vercel instead. `vercel.json` holds the settings.
+
 ## Trying the build on your computer
 
 `npm run preview` serves the folder at `http://localhost:4173`. Opening `index.html` straight from the disk does not work, because browsers refuse modules and workers there.

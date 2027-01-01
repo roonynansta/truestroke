@@ -5,7 +5,9 @@
 
 TrueStroke turns a photo of a drawing on paper into clean strokes you can edit. It finds the lines you drew, steadies the small tremors of a hand, and leaves the drawing itself alone. It runs in the browser, works offline, and never sends your art anywhere.
 
-**[Open TrueStroke in your browser](https://roonynansta.github.io/truestroke/)**
+**[Open TrueStroke in your browser](https://truestroke-five.vercel.app/)**
+
+If that address does not open for you, try [the copy on GitHub](https://roonynansta.github.io/truestroke/).
 
 ![A tilted phone photo of a cat drawing on a table, and the clean strokes made from it](docs/media/before-after-angled-cat.jpg)
 ![A brush drawing of a fish, and the strokes made from it](docs/media/before-after-brush-fish.jpg)

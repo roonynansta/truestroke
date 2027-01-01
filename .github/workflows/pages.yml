@@ -28,6 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: pages, url: '${{ needs.deploy.outputs.url }}' }
+          - { name: vercel, url: 'https://truestroke-five.vercel.app/' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,7 +41,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config playwright.live.config.ts
-        env: { LIVE_URL: '${{ needs.deploy.outputs.url }}' }
+        env: { LIVE_URL: '${{ matrix.url }}' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: live, path: test-results/live, retention-days: 14 }
+        with: { name: 'live-${{ matrix.name }}', path: test-results/live, retention-days: 14 }
