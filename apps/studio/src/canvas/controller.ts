@@ -28,7 +28,7 @@ import { useApp } from '../state/app';
 import { onAssetReady } from '../state/assets';
 import { areas, pourAt, takeAt } from '../state/colour';
 import { easyOn } from '../state/easy';
-import { tapArea } from '../state/look';
+import { keepColours, tapArea } from '../state/look';
 import { addText } from '../state/text';
 import type { NodeRef, Tool } from '../state/editor';
 import { addStroke, change, currentDoc, drawingLayer, select, selectedObjects, setTool, setTools, useEditor } from '../state/editor';
@@ -418,8 +418,11 @@ export class CanvasController {
     switch (g.kind) {
       case 'pour':
         if (easyOn()) void tapArea(g.p);
-        else if (s.tools.pour) void pourAt(g.p);
-        else takeAt(g.p);
+        else {
+          keepColours();
+          if (s.tools.pour) void pourAt(g.p);
+          else takeAt(g.p);
+        }
         break;
       case 'type': {
         const o = this.hit(g.p);

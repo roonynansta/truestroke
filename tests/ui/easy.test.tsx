@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest';
 import { packProject, unpackProject } from '@truestroke/project-format';
 import type { VectorLayer } from '@truestroke/core';
-import { exportPdf, exportSvg, isRound, layerByRole } from '@truestroke/core';
+import { exportPdf, exportSvg, fillStyle, isRound, layerByRole } from '@truestroke/core';
 import { App } from '../../apps/studio/src/App';
 import { useApp, DEFAULT_SETTINGS } from '../../apps/studio/src/state/app';
 import { currentDoc, undoStep, useEditor } from '../../apps/studio/src/state/editor';
@@ -185,4 +185,34 @@ it('gives a shiny logo a clean outline and one colour in the easy view', async (
   await shot('easy-shiny-ocean');
   await press('Finish it');
   await waitFor(() => expect(screen.getByRole('switch', { name: 'Background' })).toBeTruthy());
+});
+
+it('recolours a shiny logo with the bucket in the full view', async () => {
+  const { glossyIcon } = await import('../../scripts/lib/logos');
+  const { encodePng } = await import('../../scripts/lib/png');
+  useApp.setState({ settings: { ...useApp.getState().settings, easy: false } });
+  useEditor.setState((s) => ({ tools: { ...s.tools, pour: true, paint: fillStyle('glossy') } }));
+  render(<App />);
+  const picture = new File([new Uint8Array(encodePng(await glossyIcon('bolt', 200)))], 'bolt.png', { type: 'image/png' });
+  await act(async () => {
+    fireEvent.change(document.querySelector('#photo-input')!, { target: { files: [picture] } });
+  });
+  await waitFor(() => screen.getByRole('button', { name: 'Find the lines' }));
+  await press('Find the lines');
+  await waitFor(() => expect(useEditor.getState().stage).toBe('lines'), { timeout: 20_000 });
+  await press('Refine these shapes');
+  await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+  await press('Colour it');
+  await waitFor(() => expect(useEditor.getState().tool).toBe('fill'));
+  const parts = () => currentDoc()!.layers.flatMap((l) => (l.type === 'vector' && l.role === 'refined' ? l.objects : [])),
+    own = parts().map((o) => o.color);
+  await tap(450, 350);
+  await waitFor(() => expect(parts()[1]!.color).not.toBe(own[1]));
+  expect(parts()[1]!.fill!.material).toBe('glossy');
+  expect(parts()[0]!.color).toBe(own[0]);
+  // The outline too.
+  const mine = parts()[1]!.color;
+  await tap(195, 560);
+  await waitFor(() => expect(parts()[0]!.color).toBe(mine));
+  expect(currentDoc()!.layers.find((l) => l.role === 'colour')).toBeUndefined();
 });

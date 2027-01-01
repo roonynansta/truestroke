@@ -19,7 +19,7 @@
 | Type check, lint, formatting       | Clean                                                               |
 | Unit                               | 216 of 216 pass                                                     |
 | Integration                        | 66 of 66 pass                                                       |
-| Studio in jsdom                    | 34 of 34 pass                                                       |
+| Studio in jsdom                    | 35 of 35 pass                                                       |
 | Production build and `check-build` | Pass                                                                |
 | Browser tests                      | 57 of 57 pass: Chromium, and the main paths in the others           |
 | Look in a real browser             | Eight reviews of 70 to 120 screenshots each                         |

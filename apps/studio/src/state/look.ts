@@ -37,7 +37,7 @@ export const hasOwnColours = (d: TrueStrokeDocument): boolean => d.scan?.extract
 /** Turns the traced shapes into parts that can be tapped and recoloured. They look the same as before. */
 export function keepColours(): void {
   const d = currentDoc();
-  if (!d || shapes(d).every((o) => o.fill)) return;
+  if (!d || !hasOwnColours(d) || shapes(d).every((o) => o.fill)) return;
   change('Keep its colours', (doc) => ({
     ...doc,
     layers: doc.layers.map((l) =>

@@ -163,6 +163,12 @@ test('a shiny logo becomes an outline and one colour, and can be saved large', a
   await button(page, 'Refine these shapes').click();
   await expect(page.getByText('nothing to smooth')).toBeVisible({ timeout: 20_000 });
   await shot('4-refine');
+  await button(page, 'Colour it').click();
+  const b = (await page.getByTestId('canvas').boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.42);
+  await expect(button(page, 'Undo: Repaint')).toBeEnabled({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await shot('5-repainted');
 });
 
 test('a white logo on black becomes shapes, and one tap recolours them all', async ({ page }) => {
