@@ -42,7 +42,16 @@ A picture is looked at once when it is imported, before anything is traced.
 
 **Logos and flat art.** One even ground without any paper grain, a few even colours and mostly wide areas mean clean artwork. It is not thinned to lines. Every area becomes a filled shape in its own colour. A pixel on an edge is a blend of the two colours that meet there, and its share of each puts the edge where it was drawn, to a fraction of a pixel. Corners that the pixel grid rounded off are put back where their two sides meet, and sides that are straight to within a pixel become straight. Shapes that touch reach a little way under each other, so no hairline shows between them.
 
-**When it cannot be right.** If more than 45% of the page would become ink, nothing is traced. The Lines step says so and offers the likely fixes, or tracing it anyway.
+**Shiny logos** (`extract/simple.ts`). Shine, shadows and fades have no edges, so following every tone of them gives ragged patches. A picture counts as a shiny logo when its border is one even colour, at least one area is wider than 6% of the picture, and half of the art or more is strongly coloured. Photos of paper fail on the first count and pens on the other two. What is certain in such a logo is where it stops and where its outline stops:
+
+1. Everything unlike the border's colour is the logo. Its edge is placed by how far each pixel's colour has gone from the ground.
+2. Starting from the rim and from the middle, two areas grow into each other, always over the smallest change of colour first. They meet where the outline meets the inside, also where shine or shadow touches it. If no clear edge lies between them, there is no outline and the logo is one shape.
+3. Each edge is laid as a circle, or as straight sides that meet in a point, or as an arc where a corner was clearly drawn round, or as a curve.
+4. If the outline is equally thick nearly everywhere and has straight sides, the inside gets the same sides, each moved in by the middle of the thickness measured along it. Shading blurs such an edge in places, but never all along.
+
+The picture opens this way if the result says all there is to say: one piece, in the tones of one colour, without lettering or holes. Otherwise it opens with every shade, and _Simple_ is a choice.
+
+**When it cannot be right.** If more than 45% of the page would become ink, or a line would be thicker than 7% of the picture, nothing is traced. The Lines step says so and offers the likely fixes, or tracing it anyway. The boldest line in the 480 photos and drawings looked at for this reached 4%.
 
 ### 5. Refinement (`stroke/corners.ts`, `stroke/refine.ts`, `stroke/circle.ts`, `stroke/fair.ts`, `stroke/ends.ts`, `stroke/bezier.ts`)
 

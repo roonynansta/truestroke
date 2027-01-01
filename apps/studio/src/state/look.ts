@@ -27,6 +27,33 @@ const inkLayer = (l: TrueStrokeDocument['layers'][number]): l is VectorLayer =>
   l.type === 'vector' && l.visible && (l.role === 'refined' || l.role === 'edits' || !l.role);
 const isInk = (o: VectorObject) => o.visible && !o.fill && !o.picture && !o.text;
 
+const traced = (o: VectorObject) => o.origin === 'scan' && o.kind === 'shape';
+const shapes = (d: TrueStrokeDocument) => d.layers.filter(inkLayer).flatMap((l) => l.objects.filter(traced));
+const isSimple = (d: TrueStrokeDocument) => d.scan?.extract.mode === 'logo' && d.scan.extract.simple;
+
+/** A logo in more than one colour already has its colours: nobody should lose them by going on to the next step. */
+export const hasOwnColours = (d: TrueStrokeDocument): boolean => d.scan?.extract.mode === 'logo' && new Set(shapes(d).map((o) => o.color)).size > 1;
+
+/** Turns the traced shapes into parts that can be tapped and recoloured. They look the same as before. */
+export function keepColours(): void {
+  const d = currentDoc();
+  if (!d || shapes(d).every((o) => o.fill)) return;
+  change('Keep its colours', (doc) => ({
+    ...doc,
+    layers: doc.layers.map((l) =>
+      inkLayer(l)
+        ? { ...l, objects: l.objects.map((o) => (traced(o) && !o.fill ? { ...o, fill: { ...plain('flat'), color2: o.color, raise: 0, shine: 0 } } : o)) }
+        : l,
+    ),
+  }));
+}
+
+/** A simple logo in a colour set: the outline in its dark tone, the inside glossy in the tones of its letters. */
+const simplePart = (o: VectorObject, theme: LogoTheme): VectorObject =>
+  o.role === 'frame'
+    ? { ...o, color: theme.line, fill: { ...plain('flat'), color2: theme.line, raise: 0, shine: 0 } }
+    : { ...o, color: theme.letters[0], fill: { ...plain('glossy'), color2: theme.letters[1] } };
+
 /** How much thicker lines get so that they hold the colours apart, as in drawn logos. */
 function lineFactor(d: TrueStrokeDocument): number {
   const w = d.layers.filter(inkLayer).flatMap((l) => l.objects.filter((o) => isInk(o) && o.kind === 'stroke').map(averageWidth));
@@ -54,6 +81,10 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
   const theme = LOGO_THEMES.find((t) => t.id === id),
     start = currentDoc();
   if (!theme || !start) return false;
+  if (hasOwnColours(start) && !isSimple(start)) {
+    useApp.getState().toast('This logo keeps its own colours. Tap a part to change it.');
+    return false;
+  }
   const { whole, k } = areas(start),
     r = await whole(),
     d = currentDoc();
@@ -63,10 +94,11 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
     factor = lineFactor(
       same ? { ...d, layers: d.layers.map((l) => (inkLayer(l) ? { ...l, objects: l.objects.map((o) => thicken(o, 1 / d.look!.lines)) } : l)) } : d,
     ),
-    step = same ? factor / d.look!.lines : factor;
+    step = same ? factor / d.look!.lines : factor,
+    simple = isSimple(d);
   // Clean artwork is made of solid shapes: those are the letters, and they take the colour themselves.
   const solid = d.layers.filter(inkLayer).flatMap((l) => l.objects.filter((o) => isInk(o) && o.kind === 'shape'));
-  if (!look.areas.length && !solid.length) {
+  if (!look.areas.length && !solid.length && !(simple && shapes(d).length)) {
     useApp.getState().toast('No closed areas to colour yet. Lines need to meet for colour to stay inside. Raise Smoothness, or draw the missing line.');
     return false;
   }
@@ -85,17 +117,21 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
         ? {
             ...l,
             objects: l.objects.map((o) =>
-              !isInk(o)
-                ? o
-                : o.kind === 'stroke'
-                  ? { ...thicken(o, step), color: theme.line, opacity: 1 }
-                  : {
-                      ...o,
-                      color: theme.letters[0],
-                      fill: { ...plain('glossy'), color2: theme.letters[1] },
-                      trim: solidTrim(theme, o),
-                      role: 'letter' as const,
-                    },
+              simple && traced(o)
+                ? o.edited
+                  ? o
+                  : simplePart(o, theme)
+                : !isInk(o)
+                  ? o
+                  : o.kind === 'stroke'
+                    ? { ...thicken(o, step), color: theme.line, opacity: 1 }
+                    : {
+                        ...o,
+                        color: theme.letters[0],
+                        fill: { ...plain('glossy'), color2: theme.letters[1] },
+                        trim: solidTrim(theme, o),
+                        role: 'letter' as const,
+                      },
             ),
           }
         : l,
@@ -115,7 +151,7 @@ export async function applyTheme(id: string, quiet = false): Promise<boolean> {
         const at = layers.findIndex((l) => l.type === 'vector');
         layers.splice(at < 0 ? layers.length : at, 0, layer);
       }
-    } else layers = layers.map((l) => (inkLayer(l) && l.objects.some((o) => o.role === 'letter') ? { ...l, edge: edged } : l));
+    } else layers = layers.map((l) => (inkLayer(l) && l.objects.some((o) => o.role === 'letter' || (simple && traced(o))) ? { ...l, edge: edged } : l));
     const back = layers.find((l) => l.role === 'backdrop') as VectorLayer | undefined,
       page = [backdrop(doc, theme.page)];
     if (back) layers = layers.map((l) => (l === back ? { ...back, objects: page } : l));
@@ -199,6 +235,10 @@ export function showBackdrop(visible: boolean): void {
     return l ? updateLayer(d, l.id, (q) => ({ ...q, visible })) : d;
   });
 }
+
+/** For drawings without a background of their own: their plain page, or see-through. */
+export const showPaper = (visible: boolean): void =>
+  change(visible ? 'Show the background' : 'Hide the background', (d) => ({ ...d, background: visible ? (d.scan?.ground ?? '#ffffff') : 'transparent' }));
 
 /** The thick edge around the whole logo, as a share of the usual one. */
 export const edgeShare = (d: TrueStrokeDocument): number => {

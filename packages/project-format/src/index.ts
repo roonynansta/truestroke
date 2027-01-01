@@ -386,7 +386,7 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
               evidence: num(q.evidence, 0),
             }))
         : [],
-      stats: isObj(s.stats) ? ({ printedLines: 0, flooded: 0, ...numbers(s.stats), inks: inks(s.stats.inks) } as never) : null,
+      stats: isObj(s.stats) ? ({ printedLines: 0, flooded: 0, blobs: 0, ...numbers(s.stats), inks: inks(s.stats.inks) } as never) : null,
       metrics: isObj(s.metrics) ? (numbers(s.metrics) as never) : null,
       gapsJoined: num(s.gapsJoined, 0),
       extractKey: typeof s.extractKey === 'string' ? s.extractKey.slice(0, 1000) : null,

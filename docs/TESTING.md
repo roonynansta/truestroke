@@ -12,17 +12,17 @@
 
 ## Latest results
 
-30 December 2026. Unit, integration and jsdom tests on a Linux cloud machine with Node 22; everything on GitHub Actions too.
+1 January 2027. Unit, integration and jsdom tests on a Linux cloud machine with Node 22; everything on GitHub Actions too.
 
 | Check                              | Result                                                              |
 | ---------------------------------- | ------------------------------------------------------------------- |
 | Type check, lint, formatting       | Clean                                                               |
 | Unit                               | 196 of 196 pass                                                     |
-| Integration                        | 52 of 52 pass                                                       |
-| Studio in jsdom                    | 32 of 32 pass                                                       |
+| Integration                        | 66 of 66 pass                                                       |
+| Studio in jsdom                    | 34 of 34 pass                                                       |
 | Production build and `check-build` | Pass                                                                |
 | Browser tests                      | 55 of 55 pass: Chromium, and the main paths in the others           |
-| Look in a real browser             | Seven reviews of 70 to 120 screenshots each                         |
+| Look in a real browser             | Eight reviews of 70 to 120 screenshots each                         |
 | Real photographs                   | 1,039 run, 704 of them scored; two notebook pages and a logo by eye |
 
 Firefox and WebKit, the engine of Safari, run the full path from photo to exported file. The other browser tests run in Chromium only. Touch is tested with an emulated phone and tablet, not with a real one, and nothing has been tried with a real pen.

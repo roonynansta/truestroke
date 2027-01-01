@@ -6,7 +6,7 @@ import { useApp } from '../state/app';
 import { assetBlob, loadBitmap } from '../state/assets';
 import { selectedObjects, useDoc, useEditor } from '../state/editor';
 import { newProject, packCurrent, toBlob } from '../state/projects';
-import { renderDocument } from '../canvas/compose';
+import { clearScale, renderDocument } from '../canvas/compose';
 import type { Painted } from '../canvas/paints';
 import { paintAll } from '../canvas/paints';
 import { Dialog, keyText, Segments, Slider, Switch } from '../ui/kit';
@@ -144,7 +144,8 @@ export function ExportDialog() {
     toast = useApp((s) => s.toast);
   const [format, setFormat] = useState<Format>('png'),
     [name, setName] = useState(doc.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'drawing'),
-    [scale, setScale] = useState(1);
+    best = clearScale(doc.width, doc.height),
+    [scale, setScale] = useState(best);
   const [clear, setClear] = useState(doc.background === 'transparent'),
     [color, setColor] = useState(doc.background === 'transparent' ? '#ffffff' : doc.background);
   const [what, setWhat] = useState<'visible' | 'selection'>('visible'),
@@ -282,7 +283,7 @@ export function ExportDialog() {
               { value: 'selection', label: chosen ? `Selection (${chosen})` : 'Selection', disabled: !chosen },
             ]}
           />
-          <Slider label="Scale, ×" value={scale} min={0.25} max={4} step={0.25} onChange={setScale} />
+          <Slider label="Scale, ×" value={scale} min={0.25} max={Math.max(4, best * 2)} step={0.25} onChange={setScale} />
           {tooBig && (
             <p className="note" role="alert">
               The longest side can be {MAX_SIDE} px. Lower the scale.

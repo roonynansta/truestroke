@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - not released yet
+
+- **Shiny logos.** A logo with shine and shadows is recognised when you open it and comes out as a clean outline with one colour inside: straight sides, sharp corners, true circles. **Simple** and **All shades** switch between that and every colour it has
+- Pencil and pen settings no longer paint a picture with wide areas of colour over with blobs. They stop and offer **Logo or flat art**
+- Going on to Colour keeps a logo's own colours. Tap its inside or its outline to change one, or pick a colour set
+- Drawings made from small pictures are saved large, about 2,000 pixels on the long side, so they are clear
+- The easy view can save without a background
+
 ## 1.2.1 - not released yet
 
 - A line plainly meant as a circle comes out truly round, also when something hides a part of it, like a sun behind a hill. Ovals, faces, clouds and letters keep their shape. **Make circles round** under Smoothness turns it off

@@ -214,6 +214,12 @@ export interface RenderOptions {
 }
 
 /** Draws the finished artwork to a new canvas, for export and thumbnails. */
+/** Shapes stay sharp at any size, so a drawing made from a small picture is saved large enough to be clear. */
+export const clearScale = (width: number, height: number): number => {
+  const long = Math.max(width, height, 1);
+  return long < 1000 ? Math.min(20, Math.ceil(8000 / long) / 4) : 1;
+};
+
 export async function renderDocument(d: TrueStrokeDocument, o: RenderOptions = {}): Promise<HTMLCanvasElement> {
   const r = o.region ?? { x: 0, y: 0, width: d.width, height: d.height };
   const scale = o.scale ?? Math.min(1, (o.maxSide ?? Infinity) / Math.max(r.width, r.height));

@@ -93,7 +93,7 @@ export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) 
       photos.set(key, { full: raster, small, scale: small.width / raster.width });
       straight = null;
       let art = lookAtArt(raster);
-      const paper = art.flat ? null : detectPaper(raster);
+      const paper = art.flat || art.glossy ? null : detectPaper(raster);
       if (paper) art = lookAtArt(raster, paper.quad);
       return { result: { width: raster.width, height: raster.height, fullWidth, fullHeight, paper, art } };
     },

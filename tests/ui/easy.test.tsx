@@ -147,3 +147,42 @@ it('goes from a photo to a coloured logo in the easy view', async () => {
   expect(placed.edge!.outer!.width).toBeLessThan(edge.outer!.width);
   await shot('on-a-template');
 }, 90_000);
+
+it('gives a shiny logo a clean outline and one colour in the easy view', async () => {
+  const { glossyIcon } = await import('../../scripts/lib/logos');
+  const { encodePng } = await import('../../scripts/lib/png');
+  render(<App />);
+  const picture = new File([new Uint8Array(encodePng(await glossyIcon('bolt', 200)))], 'bolt.png', { type: 'image/png' });
+  await act(async () => {
+    fireEvent.change(document.querySelector('#photo-input')!, { target: { files: [picture] } });
+  });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Colour it' }) as HTMLButtonElement).disabled).toBe(false), { timeout: 30_000 });
+  await waitFor(() => expect(ink()).toHaveLength(2));
+  expect((screen.getByRole('radio', { name: 'Simple' }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByRole('slider', { name: 'Smoothness' })).toBeNull();
+  await shot('easy-shiny-simple');
+  await press('All shades', 'radio');
+  await waitFor(() => expect(ink().length).toBeGreaterThan(3), { timeout: 20_000 });
+  await press('Simple', 'radio');
+  await waitFor(() => expect(ink()).toHaveLength(2), { timeout: 20_000 });
+  // Going on keeps its own two colours; each part can be tapped and changed.
+  const own = ink().map((o) => o.color),
+    parts = () => currentDoc()!.layers.flatMap((l) => (l.type === 'vector' && l.role === 'refined' ? l.objects : []));
+  await press('Colour it');
+  await waitFor(() => expect(parts().every((o) => o.fill)).toBe(true), { timeout: 20_000 });
+  expect(parts().map((o) => o.color)).toEqual(own);
+  await tap(450, 350);
+  expect(useEditor.getState().selection).toEqual(new Set([parts()[1]!.id]));
+  await press('Blue', 'radio');
+  expect(parts().map((o) => o.color)).toEqual([own[0], '#3fb6ff']);
+  await shot('easy-shiny-blue');
+  await press('Back to the colour sets');
+  // A colour set is still one tap away, and leaves alone what was chosen by hand.
+  await press('Ocean', 'radio');
+  await waitFor(() => expect(currentDoc()!.look?.theme).toBe('ocean'));
+  expect(parts()[1]!.color).toBe('#3fb6ff');
+  expect(parts()[0]!.color).not.toBe(own[0]);
+  await shot('easy-shiny-ocean');
+  await press('Finish it');
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Background' })).toBeTruthy());
+});

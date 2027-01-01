@@ -94,7 +94,7 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
   }
   const { settings } = useApp.getState(),
     { art } = info,
-    logo = art.flat && art.solid;
+    logo = art.solid;
   const originalAsset = putAsset(file);
   const scan: ScanState = {
     originalAsset,
@@ -107,7 +107,7 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
     geometry: { ...DEFAULT_GEOMETRY, quad: info.paper?.quad ?? null },
     // Clean artwork has no paper or shadows to correct.
     tone: { ...(logo ? NEUTRAL_TONE : DEFAULT_TONE), invert: art.lightOnDark },
-    extract: logo ? { ...DEFAULT_EXTRACT, mode: 'logo', ...EXTRACT_MODES.logo } : DEFAULT_EXTRACT,
+    extract: { ...DEFAULT_EXTRACT, ...(logo ? { mode: 'logo' as const, ...EXTRACT_MODES.logo } : {}), simple: art.simple },
     refine: refineFor(logo ? 'logo' : 'pencil', info.width, info.height),
     gaps: [],
     stats: null,
@@ -139,7 +139,8 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
   photoKey.main = id;
   if (info.width < info.fullWidth)
     say(`This photo is very large, so it is worked on at ${info.width} × ${info.height}. The full original stays in the project.`);
-  if (logo) say('This looks like a logo, so it will become solid shapes with crisp edges. You can change that in the Lines step.');
+  if (art.simple) say('This looks like a shiny logo, so you get its outline with one colour inside. To keep every shade, pick All shades.');
+  else if (logo) say('This looks like a logo, so it will become solid shapes with crisp edges. You can change that in the Lines step.');
   else if (art.lightOnDark) say('This is light on dark, so the light marks will be traced. You can change that in the Lines step.');
   if (!logo && Math.max(info.fullWidth, info.fullHeight) < 1000)
     say('This picture is small, so thin lines may break. The full-size photo from the camera, not one sent through a chat, gives cleaner lines.');

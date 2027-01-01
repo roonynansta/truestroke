@@ -1,4 +1,5 @@
 import type { ProgressFn, Quad, Raster } from '../types';
+import { noProgress } from '../types';
 import { clamp, createId, median, round2 } from '../math';
 import type { Rgb } from '../image/ink';
 import { fromHex, toHex } from '../image/ink';
@@ -10,7 +11,8 @@ import { pixelUnit, refineDefaultsFor, refineLine } from '../stroke/refine';
 import type { VectorObject } from '../vector/object';
 import { createObject } from '../vector/object';
 import { groupLoops, traceContours } from './contours';
-import { distanceTransform } from './mask';
+import { components, distanceTransform } from './mask';
+import { borderColor, simpleArtwork } from './simple';
 import type { RawPath } from './trace';
 
 /** What kind of picture this is, judged before anything is traced. */
@@ -23,6 +25,10 @@ export interface ArtLook {
   flat: boolean;
   /** Most of the art is wide areas and not lines. */
   solid: boolean;
+  /** Wide, strongly coloured and shaded art on an even ground: a logo with shine and shadows. */
+  glossy: boolean;
+  /** One shape in the tones of one colour, so that an outline and one colour inside say it all. */
+  simple: boolean;
 }
 
 const near = (a: ArrayLike<number>, i: number, b: ArrayLike<number>, j: number): number =>
@@ -180,13 +186,104 @@ export function lookAtArt(photo: Raster, page: Quad | null = null): ArtLook {
         { slope, grain } = drift(photo, ground.color);
       // Scanned paper keeps some grain however evenly it is lit.
       const flat = palette.length <= 12 && covered > 0.8 && slope < 6 && grain < 0.75;
+      const shiny = flat ? null : glossyArt(photo);
+      if (shiny) return shiny;
       // A sheet of paper on a dark table is light on dark too, but what is drawn on it is not.
       if (flat || (lightOnDark && !side().darkMarks))
-        return { ground: toHex(ground.color), lightOnDark, flat, solid: flat && covered - ground.share > 0.004 && solidShare(photo, ground.color) > 0.5 };
+        return {
+          ground: toHex(ground.color),
+          lightOnDark,
+          flat,
+          solid: flat && covered - ground.share > 0.004 && solidShare(photo, ground.color) > 0.5,
+          glossy: false,
+          simple: false,
+        };
+    } else {
+      const shiny = glossyArt(photo);
+      if (shiny) return shiny;
     }
   }
   const { ground, lightOnDark } = side();
-  return { ground, lightOnDark, flat: false, solid: false };
+  return { ground, lightOnDark, flat: false, solid: false, glossy: false, simple: false };
+}
+
+/**
+ * Recognises a shaded logo: an even ground all round, and on it at least one wide area of strong colour. Photos of
+ * paper fail on both counts, as light falls off across a page and pens draw thin lines.
+ */
+function glossyArt(photo: Raster): ArtLook | null {
+  const src = fitRaster(photo, 500),
+    { width: w, height: h, data } = src,
+    long = Math.max(w, h),
+    ground = borderColor(src);
+  // A thin frame may run along the edge of a picture that was cut out of a screen.
+  let even = 0;
+  for (let m = 0; m < Math.max(3, long * 0.03); m++) {
+    let n = 0,
+      like = 0;
+    for (let y = m; y < h - m; y++)
+      for (let x = m; x < w - m; x += y === m || y === h - 1 - m ? 1 : Math.max(1, w - 1 - 2 * m)) {
+        n++;
+        if (near(ground, 0, data, (y * w + x) * 4) < 12) like++;
+      }
+    even = Math.max(even, like / Math.max(1, n));
+  }
+  if (even < 0.8) return null;
+  const art = new Uint8Array(w * h);
+  let total = 0;
+  for (let i = 0; i < art.length; i++)
+    if (near(ground, 0, data, i * 4) > 50) {
+      art[i] = 1;
+      total++;
+    }
+  if (total < w * h * 0.02) return null;
+  const depth = distanceTransform(art, w, h),
+    deepest = depth.reduce((m, d) => Math.max(m, d), 0);
+  if (deepest < long * 0.03) return null;
+  let strong = 0,
+    x = 0,
+    y = 0;
+  const hues: number[] = [];
+  for (let i = 0; i < art.length; i++) {
+    if (!art[i]) continue;
+    const r = data[i * 4]!,
+      g = data[i * 4 + 1]!,
+      b = data[i * 4 + 2]!;
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 60) continue;
+    strong++;
+    const hue = Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b);
+    hues.push(hue);
+    x += Math.cos(hue);
+    y += Math.sin(hue);
+  }
+  if (strong < total * 0.5) return null;
+  // Simple when nearly all of it hangs together, its colours are kin and no lettering or picture lies inside.
+  const main = Math.atan2(y, x),
+    kin = hues.filter((v) => Math.cos(v - main) > 0.76).length / hues.length,
+    parts = components(art, w, h),
+    largest = parts.area.reduce((m, v) => Math.max(m, v), 0);
+  let sharp = 0;
+  for (let j = 1; j < h - 1; j++)
+    for (let k = 1; k < w - 1; k++) {
+      const i = j * w + k;
+      if (depth[i]! > Math.max(4, deepest * 0.35) && Math.max(near(data, (i - 1) * 4, data, (i + 1) * 4), near(data, (i - w) * 4, data, (i + w) * 4)) > 90)
+        sharp++;
+    }
+  const level = light(ground);
+  return {
+    ground: toHex(ground),
+    lightOnDark: level < 170 && toneOfRest(photo, ground) > level,
+    flat: false,
+    solid: true,
+    glossy: true,
+    simple: kin > 0.9 && largest > total * 0.9 && sharp < Math.sqrt(total) * 4 && saysItAll(src),
+  };
+}
+
+/** Whether an outline with one even inside describes the whole picture. Lettering and other parts leave holes in it. */
+function saysItAll(src: Raster): boolean {
+  const { objects } = simpleArtwork(src, () => false, noProgress);
+  return objects.length === 2 && objects[0]!.paths.length === objects[1]!.paths.length;
 }
 
 /** Average brightness of everything that is not ground. */

@@ -635,7 +635,8 @@ describe('photo workflow', () => {
       fireEvent.click(screen.getByLabelText(/Pencil sketch/));
     });
     await waitFor(() => expect(doc().scan!.extractKey).toContain('"pencil"'), { timeout: 20_000 });
-    expect(doc().scan!.stats!.flooded).toBe(0);
+    expect(doc().scan!.stats).toMatchObject({ blobs: 1, strokes: 0 });
+    expect(screen.getByText('This picture has wide areas of colour')).toBeTruthy();
     act(() => {
       fireEvent.click(screen.getByLabelText('Dark on light'));
     });
@@ -651,6 +652,44 @@ describe('photo workflow', () => {
     await waitFor(() => expect(objectsOfRole(doc(), 'refined')).toHaveLength(5));
     await frame();
     shot('9-logo-refined');
+    expect(await saveProject()).toBe(true);
+  }, 60_000);
+  it('gives a shiny logo one outline and one colour, and every shade on request', async () => {
+    const { glossyIcon } = await import('../../scripts/lib/logos');
+    const { encodePng } = await import('../../scripts/lib/png');
+    render(<App />);
+    await drop(new File([new Uint8Array(encodePng(await glossyIcon('bolt', 200)))], 'bolt.png', { type: 'image/png' }));
+    await waitFor(() => expect(useApp.getState().screen).toBe('editor'));
+    expect(useApp.getState().toasts.some((t) => t.text.includes('looks like a shiny logo'))).toBe(true);
+    await press('Find the lines');
+    const found = () => objectsOfRole(doc(), 'extracted');
+    await waitFor(() => expect(found()).toHaveLength(2), { timeout: 20_000 });
+    await waitFor(() => expect(useEditor.getState().stage).toBe('lines'));
+    expect(screen.getByLabelText<HTMLInputElement>(/Logo or flat art/).checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('Simple').checked).toBe(true);
+    await frame();
+    shot('14-shiny-logo');
+    // Every shade gives many pieces; Simple brings the two back.
+    act(() => {
+      fireEvent.click(screen.getByLabelText('All shades'));
+    });
+    await waitFor(() => expect(found().length).toBeGreaterThan(3), { timeout: 20_000 });
+    act(() => {
+      fireEvent.click(screen.getByLabelText('Simple'));
+    });
+    await waitFor(() => expect(found()).toHaveLength(2), { timeout: 20_000 });
+    // Pencil lines would paint it over, so they stop and offer the way back.
+    act(() => {
+      fireEvent.click(screen.getByLabelText(/Pencil sketch/));
+    });
+    await waitFor(() => expect(doc().scan!.stats!.blobs).toBe(1), { timeout: 20_000 });
+    expect(found()).toHaveLength(0);
+    await press('It is a logo or flat art');
+    await waitFor(() => expect(found()).toHaveLength(2), { timeout: 20_000 });
+    await press('Refine these shapes');
+    await waitFor(() => expect(useEditor.getState().stage).toBe('refine'));
+    await waitFor(() => expect(objectsOfRole(doc(), 'refined')).toHaveLength(2));
+    expect(screen.queryByLabelText('Smoothness')).toBeNull();
     expect(await saveProject()).toBe(true);
   }, 60_000);
   it('opens a scan saved by an earlier version, without the newer settings', async () => {

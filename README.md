@@ -113,7 +113,7 @@ There is no server, account, analytics or tracking. The page's security policy o
 - **Real photos are harder than clean drawings.** On 704 real photos of hand-drawn charts, version 1.1 finds on average 95% of the boxes, 98% of the words and 87% of the arrows with its default settings. See [Measurements](docs/ENGINE.md#real-photos-and-scans).
 - **Soft shading, smudges and washes** are not lines. They come out as noise, as filled patches, or not at all.
 - **Lines drawn over each other several times** are blended into one or left as several, depending on the _Blend_ setting. The engine cannot know which pass you meant.
-- **Logos with gradients** or photos inside are cut into a few flat colours.
+- **Shiny logos** come out simple: an outline and one colour. That suits icons in one colour. Logos with lettering, pictures or many colours are cut into flat pieces, which can look ragged.
 - **Coloured pens** keep their colour, one colour for each pen. Very faint yellow can get lost.
 - **Ruled and squared paper** is recognised and its lines are taken out, but short bits can remain at folds. You can switch this off.
 - **Crossings at a very small angle** can swap which line continues where.

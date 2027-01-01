@@ -15,7 +15,7 @@ import {
   refineDrawing,
 } from '@truestroke/core';
 import { DRAWINGS } from '../../scripts/lib/drawings';
-import { asJpeg, chalkPhoto, emblem } from '../../scripts/lib/logos';
+import { asJpeg, chalkPhoto, emblem, glossyIcon, ICONS } from '../../scripts/lib/logos';
 import { notebookPhoto } from '../../scripts/lib/notebook';
 import { overlap, paint } from '../../scripts/lib/overlap';
 import { penDrawing } from '../../scripts/lib/pens';
@@ -155,5 +155,66 @@ describe('results that cannot be a drawing', () => {
     let worst = 0;
     for (let i = 0; i < out.data.length; i++) worst = Math.max(worst, Math.abs(out.data[i]! - logo.data[i]!));
     expect(worst).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('shiny logos', () => {
+  const SIMPLE = { ...LOGO, simple: true },
+    names = Object.keys(ICONS) as (keyof typeof ICONS)[];
+  it.each(names)('knows a shaded %s, small or large, on white and on dark', async (name) => {
+    for (const [size, ground] of [
+      [140, '#ffffff'],
+      [700, '#ffffff'],
+      [300, '#20242c'],
+    ] as const)
+      expect(lookAtArt(await glossyIcon(name, size, ground)), `${size} ${ground}`).toMatchObject({ glossy: true, solid: true, simple: true });
+  });
+  it('keeps every shade to begin with when there is lettering inside', async () => {
+    expect(lookAtArt(await glossyIcon('coin', 400, '#ffffff', true))).toMatchObject({ glossy: true, simple: false });
+  });
+  it.each(names.filter((n) => ICONS[n].corners.length))('gives a shaded %s an outline and one colour, with its corners where they belong', async (name) => {
+    for (const size of [160, 600]) {
+      const { objects, ground, stats } = extractDrawing(await glossyIcon(name, size), SIMPLE),
+        { corners } = ICONS[name],
+        inside = objects[1]!.paths[0]!.nodes;
+      expect(ground).toBe('#ffffff');
+      expect(objects.map((o) => o.kind)).toEqual(['shape', 'shape']);
+      expect(stats.inks).toHaveLength(2);
+      expect(inside).toHaveLength(corners.length);
+      corners.forEach(([x, y], i) => {
+        const [a, b] = [corners.at(i - 1)!, corners[(i + 1) % corners.length]!],
+          turn = Math.abs(Math.atan2((a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x), (a[0] - x) * (b[0] - x) + (a[1] - y) * (b[1] - y)));
+        // Sides within 1.5% of the size of where they belong; the tip of a sharp corner then moves further.
+        expect(Math.min(...inside.map((n) => Math.hypot(n.x / size - x, n.y / size - y))), `${size}: ${x} ${y}`).toBeLessThan(0.015 / Math.sin(turn / 2));
+      });
+      // What is straight stays exactly straight, also after the Refine step.
+      const refined = refineDrawing(objects, [], artworkRefineDefaults(size, size), pixelUnit(size, size)).objects;
+      expect(refined.map((o) => o.paths)).toEqual(objects.map((o) => o.paths));
+    }
+  });
+  it('draws a shaded coin as two true circles', async () => {
+    const { objects } = extractDrawing(await glossyIcon('coin', 300), SIMPLE);
+    expect(objects).toHaveLength(2);
+    for (const [i, r] of [0.39, 0.34].entries())
+      for (const n of objects[i]!.paths[0]!.nodes) expect(Math.abs(Math.hypot(n.x / 300 - 0.5, n.y / 300 - 0.5) - r)).toBeLessThan(0.012);
+  });
+  it('leaves out a colour that was switched off', async () => {
+    const icon = await glossyIcon('star', 300),
+      all = extractDrawing(icon, SIMPLE),
+      one = extractDrawing(icon, { ...SIMPLE, skipInks: [all.stats.inks[1]!.color] });
+    expect(one.objects.map((o) => o.color)).toEqual([all.objects[0]!.color]);
+    expect(one.stats.inks.map((k) => k.skipped)).toEqual([false, true]);
+  });
+  it('never paints one with pencil lines, unless told to', async () => {
+    const heart = correctTone(await glossyIcon('heart', 300), DEFAULT_TONE),
+      stopped = extractDrawing(heart, DEFAULT_EXTRACT);
+    expect(stopped.objects).toHaveLength(0);
+    expect(stopped.stats.blobs).toBe(1);
+    expect(extractDrawing(heart, { ...DEFAULT_EXTRACT, dense: true }).objects.length).toBeGreaterThan(0);
+    for (const d of DRAWINGS) {
+      const { image } = renderDrawing(d, 700);
+      expect(extractDrawing(image, DEFAULT_EXTRACT).stats.blobs, d.id).toBe(0);
+      expect(lookAtArt(image).glossy, d.id).toBe(false);
+    }
   });
 });

@@ -2,7 +2,7 @@ import type { Gray, ProgressFn, Raster } from '../types';
 import { noProgress } from '../types';
 import { clamp, createId, lerp, median, round2 } from '../math';
 import type { InkChannels } from '../image/ink';
-import { inkChannels, inkDirection, inkDistance, inkStrength } from '../image/ink';
+import { fromHex, inkChannels, inkDirection, inkDistance, inkStrength } from '../image/ink';
 import { gaussianBlur, histogram, otsu, percentile } from '../image/ops';
 import type { GapCandidate } from '../stroke/gaps';
 import { findGaps } from '../stroke/gaps';
@@ -19,6 +19,7 @@ import type { Company } from './mask';
 import { components, dilate, distanceTransform, fillPinholes, hysteresis, removeSpecks } from './mask';
 import type { PrintedLines } from './rules';
 import { beyondRules, findPrintedLines, removePrintedLines, RULE_STEP } from './rules';
+import { simpleArtwork } from './simple';
 import { skeletonize } from './skeleton';
 import { findSurroundings } from './surroundings';
 import type { RawPath, TraceStats } from './trace';
@@ -61,9 +62,11 @@ export interface ExtractParams {
   skipInks: string[];
   /** Traces even when most of the page would become ink, which is normally a sign of wrong settings. */
   dense: boolean;
+  /** For logos: only the outline and one even colour inside it, however the original is shaded. */
+  simple: boolean;
 }
 
-type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color' | 'colors' | 'printed' | 'pageOnly' | 'skipInks' | 'dense'>;
+type ModeSettings = Omit<ExtractParams, 'mode' | 'strategy' | 'color' | 'colors' | 'printed' | 'pageOnly' | 'skipInks' | 'dense' | 'simple'>;
 
 /** Tuned against the drawings in tests/fixtures; see docs/ENGINE.md for the measurements. */
 export const EXTRACT_MODES: Record<Exclude<ExtractMode, 'custom'>, ModeSettings> = {
@@ -85,6 +88,7 @@ export const DEFAULT_EXTRACT: ExtractParams = {
   pageOnly: true,
   skipInks: [],
   dense: false,
+  simple: false,
   ...EXTRACT_MODES.pencil,
 };
 
@@ -100,7 +104,12 @@ export interface ExtractStats extends TraceStats {
   inks: { color: string; strokes: number; skipped: boolean }[];
   /** Per cent of the page that would have become ink, when that was too much to be a drawing; otherwise 0. */
   flooded: number;
+  /** 1 when nothing was traced because lines came out as thick as wide areas of colour; otherwise 0. */
+  blobs: number;
 }
+
+/** Lines this thick, as a share of the picture's long side, are areas of colour. Bold markers reach about 0.03. */
+const BLOB = 0.07;
 
 /** Drawings leave most of the page empty. The densest test drawing covers a quarter of it. */
 const TOO_MUCH = 0.45;
@@ -160,7 +169,9 @@ function extractArtwork(scan: Raster, p: ExtractParams, progress: ProgressFn): E
   const { width: w, height: h } = scan,
     unit = pixelUnit(w, h),
     minArea = Math.round(lerp(4, 300, Math.pow(p.specks / 100, 2)) * unit * unit) + 3;
-  const art = traceArtwork(scan, { minArea, skip: p.skipInks, color: p.colors === 'one' ? p.color : null }, progress);
+  const art = p.simple
+    ? simpleArtwork(scan, (c) => p.skipInks.some((s) => Math.hypot(...fromHex(s).map((v, k) => v - c[k]!)) < 12), progress)
+    : traceArtwork(scan, { minArea, skip: p.skipInks, color: p.colors === 'one' ? p.color : null }, progress);
   progress('Lines extracted', 1);
   return {
     width: w,
@@ -180,6 +191,7 @@ function extractArtwork(scan: Raster, p: ExtractParams, progress: ProgressFn): E
       printedLines: 0,
       inks: art.colors.map((c) => ({ color: c.color, strokes: c.shapes, skipped: c.skipped })),
       flooded: 0,
+      blobs: 0,
     },
   };
 }
@@ -242,6 +254,7 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
     printedLines: printed?.lines.length ?? 0,
     inks: [],
     flooded: 0,
+    blobs: 0,
   };
   const inked = mask.reduce((n, v) => n + v, 0) / Math.max(1, off ? off.reduce((n, v) => n + (v ? 0 : 1), 0) : w * h);
   if (inked > TOO_MUCH && !p.dense) return { width: w, height: h, objects: [], gaps: [], stats: { ...stats, flooded: Math.round(inked * 100) } };
@@ -267,6 +280,10 @@ function extractLinesOnPaper(scan: Raster, p: ExtractParams, progress: ProgressF
     const skeleton = skeletonize(mask, w, h);
     progress('Tracing strokes', 0.7);
     const traced = traceSkeleton(skeleton, dt, ink, { spur: lerp(0.2, 2.2, p.spurs / 100), joinCrossings: p.joinCrossings, minLength: minLength * 0.4 });
+    let widest = 0;
+    for (const r of traced.paths) for (let i = 2; i < r.points.length; i += 3) widest = Math.max(widest, r.points[i]!);
+    if (widest > BLOB * Math.max(w, h) && !p.dense)
+      return { width: w, height: h, objects: [], gaps: [], stats: { ...stats, flooded: Math.round(inked * 100), blobs: 1 } };
     Object.assign(stats, traced.stats);
     const dots = company.marks.map((m): RawPath => {
       const l = Math.max(0.2, (m.length - m.width) / 2);

@@ -1,4 +1,4 @@
-import { accessible, blank, button, download, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, strokeCount, test, trace } from './kit';
+import { accessible, blank, button, download, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, SHINY, strokeCount, test, trace } from './kit';
 
 test('home screen offers every way to start', async ({ page }) => {
   await page.goto('./');
@@ -139,6 +139,30 @@ test('broken, unsupported and empty files get a plain explanation', async ({ pag
   await project.setInputFiles({ name: 'bad.truestroke', mimeType: 'application/zip', buffer: Buffer.from('junk') });
   await expect(page.getByText('This is not a TrueStroke project file.')).toBeVisible();
   await expect(button(page, /Import a drawing/)).toBeVisible();
+});
+
+test('a shiny logo becomes an outline and one colour, and can be saved large', async ({ page }) => {
+  const shot = (s: string) => page.screenshot({ path: `test-results/look/desktop-shiny-${s}.png` });
+  await page.goto('./');
+  await page.locator('#photo-input').setInputFiles({ name: 'bolt.png', mimeType: 'image/png', buffer: await SHINY() });
+  await expect(page.getByText(/looks like a shiny logo/)).toBeVisible({ timeout: 20_000 });
+  await button(page, 'Find the lines').click();
+  await expect(page.locator('.status')).toContainText('2 shapes', { timeout: 30_000 });
+  await expect(page.getByRole('radio', { name: 'Simple' })).toBeChecked();
+  await shot('1-simple');
+  await page.getByText('All shades', { exact: true }).click();
+  await expect(page.locator('.status')).not.toContainText('2 shapes', { timeout: 30_000 });
+  await shot('2-shades');
+  await page.getByText('Pencil sketch').click();
+  await expect(page.getByText('This picture has wide areas of colour')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await shot('3-stopped');
+  await button(page, 'It is a logo or flat art').click();
+  await page.getByText('Simple', { exact: true }).click();
+  await expect(page.locator('.status')).toContainText('2 shapes', { timeout: 30_000 });
+  await button(page, 'Refine these shapes').click();
+  await expect(page.getByText('nothing to smooth')).toBeVisible({ timeout: 20_000 });
+  await shot('4-refine');
 });
 
 test('a white logo on black becomes shapes, and one tap recolours them all', async ({ page }) => {

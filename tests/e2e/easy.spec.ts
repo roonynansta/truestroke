@@ -1,4 +1,5 @@
-import { accessible, button, download, expect, SAMPLE, test } from './kit';
+import { readFileSync } from 'node:fs';
+import { accessible, button, download, expect, SAMPLE, SHINY, test } from './kit';
 
 const OUT = 'test-results/look';
 /** A usual phone, and a small old one. */
@@ -69,3 +70,33 @@ for (const [n, viewport] of [
       await shot('8-no-background');
     });
   });
+test.describe('easy view, shiny logo', () => {
+  test.use({ viewport: { width: 360, height: 712 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, easy: true });
+  test('keeps its colours, changes one on a tap and is saved large', async ({ page }) => {
+    const shot = async (s: string) => {
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${OUT}/easy-shiny-${s}.png` });
+    };
+    await page.goto('./');
+    await page.locator('#photo-input').setInputFiles({ name: 'bolt.png', mimeType: 'image/png', buffer: await SHINY() });
+    await expect(button(page, 'Colour it')).toBeEnabled({ timeout: 60_000 });
+    await expect(page.getByRole('radio', { name: 'Simple' })).toBeChecked();
+    await shot('1-clean');
+    await accessible(page);
+    await button(page, 'Colour it').tap();
+    await expect(button(page, 'Finish it')).toBeEnabled({ timeout: 60_000 });
+    await shot('2-colour');
+    const b = (await page.getByTestId('canvas').boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.42);
+    await expect(page.getByRole('radiogroup', { name: 'Look' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Blue', exact: true }).tap();
+    await shot('3-blue');
+    await button(page, 'Back to the colour sets').tap();
+    await button(page, 'Finish it').tap();
+    await page.getByRole('switch', { name: 'Background' }).tap();
+    await shot('4-finish');
+    const file = await download(page, () => button(page, 'Save picture').tap());
+    // Width of a PNG: a 240 pixel icon is saved at over 2,000.
+    expect(readFileSync(file.path).readUInt32BE(16)).toBeGreaterThan(1900);
+  });
+});

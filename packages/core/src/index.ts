@@ -33,6 +33,7 @@ export * from './extract/evidence';
 export * from './extract/surroundings';
 export * from './extract/rules';
 export * from './extract/artwork';
+export * from './extract/simple';
 export * from './fill/style';
 export * from './fill/regions';
 export * from './fill/tidy';

@@ -21,15 +21,16 @@ import { useApp } from '../state/app';
 import { colourLayer } from '../state/colour';
 import { deleteSelected, endMerge, redoStep, select, selectedObjects, setTool, setTools, setView, undoStep, useDoc, useEditor } from '../state/editor';
 import { setEasy } from '../state/easy';
-import { applyTheme, backdropOf, edgeShare, lookIsOld, setEdge, setLines, showBackdrop } from '../state/look';
+import { applyTheme, backdropOf, edgeShare, hasOwnColours, keepColours, lookIsOld, setEdge, setLines, showBackdrop, showPaper } from '../state/look';
 import { leaveProject, toBlob } from '../state/projects';
 import { carryDrawing } from '../state/templates';
-import { goTo, refineFor, setExtract, setRefine } from '../state/workflow';
-import { renderDocument } from '../canvas/compose';
+import { goTo, refineFor, setExtract, setMode, setRefine } from '../state/workflow';
+import { clearScale, renderDocument } from '../canvas/compose';
 import { saveFile } from '../platform/save';
 import { IconButton, Menu, MenuItem, Segments, Slider, Switch } from '../ui/kit';
 import { Logo } from '../ui/Logo';
 import { partName, ThemeCards, ToneCards } from './looks';
+import { ShadeChoice } from './Shades';
 import { Stage } from './Stage';
 
 type Step = 'crop' | 'clean' | 'colour' | 'finish';
@@ -71,7 +72,8 @@ export function Easy() {
       setTool('fill');
       setTools({ pour: false });
       const now = state().history!.present;
-      if (!now.look) {
+      if (!now.look && hasOwnColours(now)) keepColours();
+      else if (!now.look) {
         if (await applyTheme('blaze')) toast('Coloured. Tap any part to change its colour.');
       } else if (lookIsOld(now)) await applyTheme(now.look.theme, true);
     }
@@ -178,22 +180,36 @@ function CleanSheet({ next, crop, ready }: { next: () => void; crop: () => void;
   return (
     <>
       {none && <p role="status">No lines found. Try More lines, or a brighter photo.</p>}
-      {!!stats?.flooded && <p role="status">Too much of this photo looks like ink. Crop it to the drawing, or take it again in even light.</p>}
-      <div className="ends">
-        <Slider
-          label="Smoothness"
-          value={refine.strength}
-          disabled={!ready}
-          onChange={(strength) =>
-            setRefine({ strength, maxDisplacement: refineFor(extract.mode, doc.width, doc.height).maxDisplacement * (strength > 75 ? 1.6 : 1) }, 'Smoothness')
-          }
-          onEnd={endMerge}
-        />
-        <small aria-hidden>
-          <span>As drawn</span>
-          <span>Very smooth</span>
-        </small>
-      </div>
+      {!!stats?.flooded && (
+        <>
+          <p role="status">
+            {stats.blobs
+              ? 'This picture has wide areas of colour, which pencil lines cannot show.'
+              : 'Too much of this photo looks like ink. Crop it to the drawing, or take it again in even light.'}
+          </p>
+          <button className="btn" disabled={!ready} onClick={() => setMode('logo', 'Logo or flat art')}>
+            It is a logo
+          </button>
+        </>
+      )}
+      {logo && <ShadeChoice simple={extract.simple} />}
+      {!(logo && extract.simple) && (
+        <div className="ends">
+          <Slider
+            label="Smoothness"
+            value={refine.strength}
+            disabled={!ready}
+            onChange={(strength) =>
+              setRefine({ strength, maxDisplacement: refineFor(extract.mode, doc.width, doc.height).maxDisplacement * (strength > 75 ? 1.6 : 1) }, 'Smoothness')
+            }
+            onEnd={endMerge}
+          />
+          <small aria-hidden>
+            <span>As drawn</span>
+            <span>Very smooth</span>
+          </small>
+        </div>
+      )}
       {!logo && (
         <Switch
           label="Make circles round"
@@ -275,7 +291,7 @@ function FinishSheet() {
     try {
       const name = `${doc.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'drawing'}.png`,
         clear = back ? !back.visible : doc.background === 'transparent',
-        blob = await toBlob(await renderDocument(doc, { background: clear ? null : doc.background }), 'image/png');
+        blob = await toBlob(await renderDocument(doc, { background: clear ? null : doc.background, scale: clearScale(doc.width, doc.height) }), 'image/png');
       if (await saveFile(blob, name)) toast(`Saved ${name}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'The picture could not be saved.', 'error');
@@ -285,7 +301,11 @@ function FinishSheet() {
   };
   return (
     <>
-      {back && <Switch label="Background" checked={back.visible} onChange={showBackdrop} />}
+      {back ? (
+        <Switch label="Background" checked={back.visible} onChange={showBackdrop} />
+      ) : (
+        <Switch label="Background" checked={doc.background !== 'transparent'} onChange={showPaper} />
+      )}
       {doc.look && (
         <Slider label="Line thickness" value={Math.round(doc.look.lines * 50)} min={20} max={200} onChange={(v) => setLines(v / 50)} onEnd={endMerge} />
       )}

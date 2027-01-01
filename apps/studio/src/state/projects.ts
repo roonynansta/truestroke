@@ -137,7 +137,7 @@ function upgraded(doc: TrueStrokeDocument): TrueStrokeDocument {
       ground: doc.scan.ground ?? '#ffffff',
       extract: { ...DEFAULT_EXTRACT, ...extract },
       refine: { ...DEFAULT_REFINE, ...doc.scan.refine },
-      stats: stats && { ...stats, printedLines: stats.printedLines ?? 0, inks: stats.inks ?? [], flooded: stats.flooded ?? 0 },
+      stats: stats && { ...stats, printedLines: stats.printedLines ?? 0, inks: stats.inks ?? [], flooded: stats.flooded ?? 0, blobs: stats.blobs ?? 0 },
     },
   };
 }

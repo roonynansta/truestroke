@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { emblem } from '../../scripts/lib/logos';
+import { emblem, glossyIcon } from '../../scripts/lib/logos';
 import { encodePng } from '../../scripts/lib/png';
 
 /** Every test also fails if the page logs an error or asks another server for anything. */
@@ -26,6 +26,8 @@ export const test = base.extend<{ page: Page; easy: boolean }>({
 export { expect };
 
 export const SAMPLE = (n: string) => `apps/studio/public/samples/${n}.jpg`;
+/** An invented shiny icon. */
+export const SHINY = async () => Buffer.from(encodePng(await glossyIcon('bolt', 240)));
 /** An invented white emblem on black. */
 export const LOGO = () => Buffer.from(encodePng(emblem(900, '#000000', { main: '#ffffff', second: '#ffffff' })));
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
