@@ -2,7 +2,7 @@
 
 ## Reporting
 
-Please do not open a public issue for a security problem. Use **Security > Report a vulnerability** on the repository page, so that only the maintainers see it.
+Please do not open a public issue for a security problem. Use **Security > Report a vulnerability** on the repository page, so that only the maintainers see it. If that button is missing, open an issue that says only that you found a problem, without the details.
 
 Only the latest version gets fixes.
 

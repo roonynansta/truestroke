@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "private": true,
   "description": "Turn photographs of paper drawings into clean, editable strokes. Refined, not regenerated.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "packages/*",

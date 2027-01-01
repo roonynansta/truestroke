@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.3.0 - not released yet
+## 1.3.0 - 2 January 2027
+
+The first public version, under the MIT licence.
 
 - **Shiny logos.** A logo with shine and shadows is recognised when you open it and comes out as a clean outline with one colour inside: straight sides, sharp corners, true circles. **Simple** and **All shades** switch between that and every colour it has
 - Pencil and pen settings no longer paint a picture with wide areas of colour over with blobs. They stop and offer **Logo or flat art**
@@ -8,13 +10,13 @@
 - Drawings made from small pictures are saved large, about 2,000 pixels on the long side, so they are clear
 - The easy view can save without a background
 
-## 1.2.1 - not released yet
+## 1.2.1 - December 2026, not public
 
 - A line plainly meant as a circle comes out truly round, also when something hides a part of it, like a sun behind a hill. Ovals, faces, clouds and letters keep their shape. **Make circles round** under Smoothness turns it off
 - Bows in block letters, as in B and R, are round all the way instead of half round and half angular
 - Lines that meet no longer end in a small hook, and two lines that run together no longer make a thick spot
 
-## 1.2.0 - not released yet
+## 1.2.0 - December 2026, not public
 
 **Curves**
 
@@ -39,7 +41,7 @@
 - Add a template file in the app, or save a page as a template
 - All 13 templates have the new look
 
-## 1.1.0 - not released yet
+## 1.1.0 - December 2026, not public
 
 **New**
 
@@ -62,7 +64,7 @@
 
 - On phones, undo, export and the menu slipped out of view on drawings without a photo
 
-## 1.0.0 - not released yet
+## 1.0.0 - December 2026, not public
 
 The first version.
 

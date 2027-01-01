@@ -18,26 +18,9 @@ Set the Node version to 22.
 
 ## GitHub Pages
 
-This makes the app public, so it is not switched on in this repository. To use it, choose **Settings > Pages > Source: GitHub Actions** and add `.github/workflows/pages.yml`:
+The app at [roonynansta.github.io/truestroke](https://roonynansta.github.io/truestroke/) is put there by `.github/workflows/pages.yml`. It builds and publishes `main` after every push that passes the build.
 
-```yaml
-name: Pages
-on: workflow_dispatch
-permissions: { contents: read, pages: write, id-token: write }
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci && npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: apps/studio/dist }
-      - id: d
-        uses: actions/deploy-pages@v4
-```
+To do the same in a copy of this repository, choose **Settings > Pages > Source: GitHub Actions** once.
 
 ## Trying the build on your computer
 

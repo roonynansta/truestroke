@@ -5,6 +5,8 @@
 
 TrueStroke turns a photo of a drawing on paper into clean strokes you can edit. It finds the lines you drew, steadies the small tremors of a hand, and leaves the drawing itself alone. It runs in the browser, works offline, and never sends your art anywhere.
 
+**[Open TrueStroke in your browser](https://roonynansta.github.io/truestroke/)**
+
 ![A tilted phone photo of a cat drawing on a table, and the clean strokes made from it](docs/media/before-after-angled-cat.jpg)
 ![A brush drawing of a fish, and the strokes made from it](docs/media/before-after-brush-fish.jpg)
 ![A hatched pear, and the strokes made from it](docs/media/before-after-hatched-pear.jpg)
@@ -138,6 +140,6 @@ See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md). Changes are lis
 
 ## Licence
 
-The MIT licence is **proposed** and has not been granted yet; see [LICENSE](LICENSE). The software TrueStroke builds on is listed in [Third-party licences](docs/THIRD_PARTY.md), and all of it is compatible with MIT.
+TrueStroke is free to use, change and share under the [MIT licence](LICENSE). The software TrueStroke builds on is listed in [Third-party licences](docs/THIRD_PARTY.md), and all of it is compatible with MIT.
 
 TrueStroke is made by DS Studio.
