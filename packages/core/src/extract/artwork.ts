@@ -3,15 +3,16 @@ import { noProgress } from '../types';
 import { clamp, createId, median, round2 } from '../math';
 import type { Rgb } from '../image/ink';
 import { fromHex, toHex } from '../image/ink';
-import { boxBlur, fitRaster, toGray } from '../image/ops';
+import { boxBlur, fitRaster, gaussianBlur, toGray } from '../image/ops';
 import { findCorners } from '../stroke/corners';
 import { resample } from '../stroke/polyline';
 import type { RefineParams } from '../stroke/refine';
 import { pixelUnit, refineDefaultsFor, refineLine } from '../stroke/refine';
-import type { VectorObject } from '../vector/object';
+import type { Group, VectorObject } from '../vector/object';
 import { createObject } from '../vector/object';
-import { groupLoops, traceContours } from './contours';
+import { groupLoops, loopArea, traceContours } from './contours';
 import { components, distanceTransform } from './mask';
+import { edgeColor, findNecks, findParts } from './parts';
 import { borderColor, simpleArtwork } from './simple';
 import type { RawPath } from './trace';
 
@@ -171,8 +172,52 @@ function drift(src: Raster, color: Rgb): { slope: number; grain: number } {
   return { slope: worst, grain };
 }
 
-/** Looks at a picture as it was imported. `page` limits the look to the sheet that was found, if any. */
-export function lookAtArt(photo: Raster, page: Quad | null = null): ArtLook {
+/** Share of the outermost band of a picture that keeps to one colour, in the evenest row of pixels around it. */
+function evenRim(src: Raster, ground: Rgb, within: number): number {
+  const { width: w, height: h, data } = src;
+  // A thin frame may run along the edge of a picture that was cut out of a screen.
+  let even = 0;
+  for (let m = 0; m < Math.max(3, Math.max(w, h) * 0.03); m++) {
+    let n = 0,
+      like = 0;
+    for (let y = m; y < h - m; y++)
+      for (let x = m; x < w - m; x += y === m || y === h - 1 - m ? 1 : Math.max(1, w - 1 - 2 * m)) {
+        n++;
+        if (near(ground, 0, data, (y * w + x) * 4) < within) like++;
+      }
+    even = Math.max(even, like / Math.max(1, n));
+  }
+  return even;
+}
+
+/**
+ * Recognises finished artwork with shading, such as a title with glossy letters: wide, smoothly coloured areas on a
+ * ground of one exact colour. Photos have grain everywhere, and lines on paper are never wide.
+ */
+function finishedArt(photo: Raster, ground: Rgb, cutOut: boolean): boolean {
+  const src = fitRaster(photo, 1000),
+    { width: w, height: h, data } = src;
+  let art = 0,
+    smooth = 0,
+    strong = 0;
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const p = (y * w + x) * 4;
+      if (near(ground, 0, data, p) <= ONE) continue;
+      art++;
+      if (near(data, p - 4, data, p + 4) < 24 && near(data, p - w * 4, data, p + w * 4) < 24) smooth++;
+      if (Math.max(data[p]!, data[p + 1]!, data[p + 2]!) - Math.min(data[p]!, data[p + 1]!, data[p + 2]!) > 60) strong++;
+    }
+  if (art < w * h * 0.004 || smooth < art * 0.4) return false;
+  const certain = cutOut || evenRim(src, ground, 4) > 0.97 || (strong > art * 0.1 && evenRim(src, ground, 10) > 0.9);
+  return certain && solidShare(photo, ground) > 0.5;
+}
+
+/**
+ * Looks at a picture as it was imported. `page` limits the look to the sheet that was found, if any; `cutOut` says that
+ * it was see-through around the art, which no photo or scan is.
+ */
+export function lookAtArt(photo: Raster, page: Quad | null = null, cutOut = false): ArtLook {
   let seen: ReturnType<typeof sideOfLight> | null = null;
   const side = () => (seen ??= sideOfLight(photo, page));
   if (!page) {
@@ -188,6 +233,8 @@ export function lookAtArt(photo: Raster, page: Quad | null = null): ArtLook {
       const flat = palette.length <= 12 && covered > 0.8 && slope < 6 && grain < 0.75;
       const shiny = flat ? null : glossyArt(photo);
       if (shiny) return shiny;
+      if (!flat && finishedArt(photo, ground.color, cutOut))
+        return { ground: toHex(ground.color), lightOnDark, flat: false, solid: true, glossy: false, simple: false };
       // A sheet of paper on a dark table is light on dark too, but what is drawn on it is not.
       if (flat || (lightOnDark && !side().darkMarks))
         return {
@@ -216,19 +263,7 @@ function glossyArt(photo: Raster): ArtLook | null {
     { width: w, height: h, data } = src,
     long = Math.max(w, h),
     ground = borderColor(src);
-  // A thin frame may run along the edge of a picture that was cut out of a screen.
-  let even = 0;
-  for (let m = 0; m < Math.max(3, long * 0.03); m++) {
-    let n = 0,
-      like = 0;
-    for (let y = m; y < h - m; y++)
-      for (let x = m; x < w - m; x += y === m || y === h - 1 - m ? 1 : Math.max(1, w - 1 - 2 * m)) {
-        n++;
-        if (near(ground, 0, data, (y * w + x) * 4) < 12) like++;
-      }
-    even = Math.max(even, like / Math.max(1, n));
-  }
-  if (even < 0.8) return null;
+  if (evenRim(src, ground, 12) < 0.8) return null;
   const art = new Uint8Array(w * h);
   let total = 0;
   for (let i = 0; i < art.length; i++)
@@ -354,6 +389,42 @@ function sideOfLight(photo: Raster, page: Quad | null): { ground: string; lightO
   return { ground: lightOnDark ? toHex(tint.map((v) => median(v)) as Rgb) : '#ffffff', lightOnDark, darkMarks: down > up * 1.3 };
 }
 
+/** White, and darker and darker greys to lay white art on. */
+const BACKDROPS: Rgb[] = [
+  [255, 255, 255],
+  [29, 31, 33],
+  [62, 66, 74],
+  [112, 118, 128],
+];
+
+/**
+ * See-through pictures get a backdrop that none of their colours is lost on. Returns whether the picture was clearly cut
+ * out, which tells it from a photo.
+ */
+export function layOnBackdrop({ data }: Raster): boolean {
+  let clear = 0,
+    gone = 0,
+    solid = 0;
+  const lost = BACKDROPS.map(() => 0);
+  for (let p = 0; p < data.length; p += 4) {
+    if (data[p + 3]! < 255) clear++;
+    if (data[p + 3]! < 10) gone++;
+    if (data[p + 3]! < 200) continue;
+    solid++;
+    for (let k = 0; k < lost.length; k++) if (near(BACKDROPS[k]!, 0, data, p) < 55) lost[k]!++;
+  }
+  if (!clear) return false;
+  let back = lost.findIndex((v) => v < solid * 0.02);
+  if (back < 0) back = lost.indexOf(Math.min(...lost));
+  for (let p = 0; p < data.length; p += 4) {
+    const a = data[p + 3]! / 255;
+    if (a === 1) continue;
+    for (let k = 0; k < 3; k++) data[p + k] = data[p + k]! * a + BACKDROPS[back]![k]! * (1 - a);
+    data[p + 3] = 255;
+  }
+  return gone > data.length * 0.005;
+}
+
 /** Turns a picture into its negative, so that light art on dark reads as ink on paper. */
 export function negative(src: Raster): Raster {
   const data = new Uint8ClampedArray(src.data.length);
@@ -414,22 +485,111 @@ export function traceArtwork(scan: Raster, p: ArtworkSettings, progress: Progres
   const palette = patches.map((q) => q.color),
     ground = groundOf(scan, patches).index;
   progress('Sorting the pixels', 0.25);
-  const { a, b, share } = unmix(data, w, h, palette);
+  // An enlarged or soft picture has wide edges, and the middle of one may pass for a colour of its own.
+  const soft = Math.max(1, edgeWidth(scan) / 1.35),
+    { a, b, share } = soft > 1.25 ? unmixSoft(data, w, h, palette, soft) : unmix(data, w, h, palette);
+  progress('Seeing what belongs together', 0.35);
+  const rough = p.minArea * (soft > 1.25 ? soft * soft : 1),
+    label = Uint8Array.from(a, (v, i) => (share[i]! > 0.5 ? b[i]! : v));
+  giveBack(a, b, share, label, w, h, palette, ground, rough * 3);
+  const dark = edgeColor(label, w, h, palette.length, ground);
+  if (dark >= 0)
+    findNecks(label, w, h, dark, ground, rough, Math.max(1, soft)).forEach((v, i) => {
+      if (!v) return;
+      a[i] = b[i] = label[i] = dark;
+      share[i] = 0;
+    });
+  const parts = findParts(label, w, h, palette, ground, rough),
+    { frame } = parts;
   const order = palette.map((_, i) => i).filter((i) => i !== ground),
     size = palette.map(() => 0);
   for (const i of a) size[i]!++;
-  // The largest areas lie at the bottom, as they would if the pieces were cut from paper.
-  order.sort((x, y) => size[y]! - size[x]!);
+  // The edge around everything lies at the bottom, then the largest areas, as if the pieces were cut from paper.
+  order.sort((x, y) => (x === frame ? -1 : y === frame ? 1 : size[y]! - size[x]!));
   const rank = palette.map((_, i) => order.indexOf(i));
 
-  const objects: VectorObject[] = [],
-    colors: Artwork['colors'] = [];
+  const made: { object: VectorObject; part: number; layer: number }[] = [],
+    field = new Uint8Array(w * h),
+    tag = createId('g'),
+    skipped = palette.map((c) => p.skip.some((s) => near(fromHex(s), 0, c, 0) < ONE)),
+    part = (share: number): Group | undefined => {
+      const q = parts.list[share];
+      return q && { part: `${tag}-${share}`, ...(q.line ? { word: `${tag}-w${q.word}`, line: `${tag}-l${q.line}` } : {}) };
+    };
   let specks = 0;
+  /** Follows the edges of what `field` holds now. */
+  const follow = (k: number, layer: number, home: (loop: number[]) => number, level = 128, hole = 0): number => {
+    // What a soft picture adds to an edge is noise, so its edges are evened out as far as it is soft.
+    const calm = soft > 1.25 ? gaussianBlur({ width: w, height: h, data: field }, 0.65 * soft).data : field,
+      loops = traceContours(calm, w, h, level),
+      groups = groupLoops(loops, rough).map((g) => g.filter((l, i) => !i || -loopArea(l) > hole));
+    specks += Math.max(0, loops.length - groups.reduce((s, g) => s + g.length, 0));
+    let n = 0;
+    for (const g of groups) {
+      const at = home(g[0]!);
+      if (at < 0) continue;
+      n++;
+      const raw = g.map((loop): RawPath => sharpen(loop, calm, w, h, unit, soft)),
+        id = createId('s'),
+        group = part(at);
+      made.push({
+        part: at,
+        layer,
+        object: createObject({
+          id,
+          kind: 'shape',
+          paths: raw.map((r) => refineLine(r, { ...artworkRefineDefaults(w, h), strength: 0, simplify: 12 }, unit).path),
+          raw,
+          sources: [id],
+          color: p.color ?? toHex(palette[k]!),
+          origin: 'scan',
+          ...(group ? { group } : {}),
+        }),
+      });
+    }
+    return n;
+  };
+  /** The part most of a loop runs through, or -1 when none of `own` lies along it. */
+  const partOf = (own: Float32Array) => (loop: number[]) => {
+    const votes = new Map<number, number>();
+    for (let i = 0; i < loop.length; i += 2) {
+      const cx = Math.round(loop[i]!),
+        cy = Math.round(loop[i + 1]!);
+      for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++)
+        for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
+          const q = y * w + x;
+          if (own[q]! >= 0.5) votes.set(parts.of[q]!, (votes.get(parts.of[q]!) ?? 0) + 1);
+        }
+    }
+    let best = -1;
+    votes.forEach((v, k) => {
+      if (best < 0 || v > votes.get(best)!) best = k;
+    });
+    return best;
+  };
+  const colors: Artwork['colors'] = [],
+    own = new Float32Array(w * h),
+    bare = (i: number) => (a[i] === ground ? 1 - share[i]! : 0) + (b[i] === ground ? share[i]! : 0);
+
+  // A part in several colours gets a base of its main one, so that no gap shows between the others.
+  const mixed = parts.list.map((q) => q.area > 0 && q.colors > 1);
+  if (mixed.some(Boolean))
+    for (const k of new Set(parts.list.filter((q, i) => mixed[i] && !skipped[q.main]).map((q) => q.main))) {
+      let any = false;
+      for (let i = 0; i < own.length; i++) {
+        const q = parts.of[i]!,
+          on = q > 0 && mixed[q]! && parts.list[q]!.main === k;
+        own[i] = on ? 1 : 0;
+        any ||= on;
+        const edge = on ? 1 - bare(i) - (frame < 0 || label[i] === frame ? 0 : (a[i] === frame ? 1 - share[i]! : 0) + (b[i] === frame ? share[i]! : 0)) : 0;
+        field[i] = Math.round(clamp(edge, 0, 1) * 255);
+      }
+      // A little smaller than the part, so that it never looks out from under it.
+      if (any) follow(k, -1, partOf(own), 225);
+    }
+
   order.forEach((k, layer) => {
     progress('Following the edges', 0.4 + (0.5 * layer) / order.length);
-    const color = toHex(palette[k]!),
-      skipped = p.skip.some((s) => near(fromHex(s), 0, palette[k]!, 0) < ONE);
-    const own = new Float32Array(w * h);
     let any = false;
     for (let i = 0; i < own.length; i++) {
       const v = a[i] === k ? 1 - share[i]! : b[i] === k ? share[i]! : 0;
@@ -437,40 +597,126 @@ export function traceArtwork(scan: Raster, p: ArtworkSettings, progress: Progres
       any ||= v >= 0.5;
     }
     if (!any) return;
-    const field = new Uint8Array(w * h);
+    let shapes = 0;
+    if (k === frame && !skipped[k]) {
+      // The edge goes on under what lies on it, so nothing is missing when a letter is moved.
+      for (let i = 0; i < own.length; i++) {
+        const q = parts.of[i]!;
+        field[i] = Math.round(255 * (q ? (parts.list[q]!.held ? 1 - bare(i) : 0) : frame === label[i] || own[i]! > 0 ? 1 - bare(i) : 0));
+      }
+      // Crumbs of the ground between letters are left out.
+      shapes += follow(k, -2, () => 0, 128, rough * 5);
+    }
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        let v = own[i]!;
+        let v = k === frame && !parts.of[i] ? 0 : own[i]!;
         // Reach a little way under the pieces on top, so no hairline shows between two that touch.
-        const over = (rank[a[i]!]! > layer ? 1 - share[i]! : 0) + (share[i]! > 0 && rank[b[i]!]! > layer ? share[i]! : 0);
+        const over = k === frame ? 0 : (rank[a[i]!]! > layer ? 1 - share[i]! : 0) + (share[i]! > 0 && rank[b[i]!]! > layer ? share[i]! : 0);
         if (over > 0 && (v > 0 || beside(own, w, h, x, y))) v += over;
         field[i] = Math.min(255, Math.round(v * 255));
       }
-    const loops = traceContours(field, w, h, 128),
-      groups = groupLoops(loops, p.minArea);
-    specks += Math.max(0, loops.length - groups.reduce((s, g) => s + g.length, 0));
-    // An area made of nothing but the reach under other pieces is not a piece of its own.
-    const real = groups.filter((g) => holdsOwn(g[0]!, own, w, h));
-    colors.push({ color, shapes: real.length, skipped });
-    if (skipped) return;
-    for (const g of real) {
-      const raw = g.map((loop): RawPath => sharpen(loop, field, w, h, unit)),
-        id = createId('s');
-      objects.push(
-        createObject({
-          id,
-          kind: 'shape',
-          paths: raw.map((r) => refineLine(r, { ...artworkRefineDefaults(w, h), strength: 0, simplify: 12 }, unit).path),
-          raw,
-          sources: [id],
-          color: p.color ?? color,
-          origin: 'scan',
-        }),
-      );
+    if (skipped[k]) {
+      colors.push({ color: toHex(palette[k]!), shapes: groupLoops(traceContours(field, w, h, 128), rough).length, skipped: true });
+      return;
     }
+    // An area made of nothing but the reach under other pieces is not a piece of its own.
+    shapes += follow(k, layer, partOf(own));
+    colors.push({ color: toHex(palette[k]!), shapes, skipped: false });
   });
+  // Piece by piece, in reading order, so that each part lies in one place in the list of shapes.
+  const place = new Map(
+    parts.list
+      .map((q, i) => ({ i, line: q.line || 1e6, y: q.line ? 0 : q.top, x: q.left + q.right }))
+      .sort((p, q) => p.line - q.line || p.y - q.y || p.x - q.x)
+      .map((q, i) => [q.i, i] as const),
+  );
+  const objects = made
+    .sort((x, y) => (x.layer === -2 ? 0 : 1) - (y.layer === -2 ? 0 : 1) || place.get(x.part)! - place.get(y.part)! || x.layer - y.layer)
+    .map((m) => m.object);
   return { objects, ground: toHex(palette[ground]!), colors, specks };
+}
+
+/** How many pixels a clear edge takes to get from one colour to the next: about 1 in a crisp picture. */
+export function edgeWidth(src: Raster): number {
+  const { width: w, height: h, data } = src,
+    found: number[] = [],
+    look = (at: number, step: number, room: number) => {
+      // Follows the brightness across an edge for as long as it keeps going the same way.
+      const v = (k: number) => {
+        const p = (at + k * step) * 4;
+        return (data[p]! * 77 + data[p + 1]! * 150 + data[p + 2]! * 29) / 256;
+      };
+      const d = v(1) - v(0),
+        way = Math.sign(d);
+      if (Math.abs(d) < 14 || (v(0) - v(-1)) * way >= d * way || (v(2) - v(1)) * way > d * way) return;
+      let a = 0,
+        b = 1;
+      while (a > -room && (v(a) - v(a - 1)) * way > 2) a--;
+      while (b < room && (v(b + 1) - v(b)) * way > 2) b++;
+      const jump = Math.abs(v(b) - v(a));
+      if (jump > 90) found.push(jump / Math.abs(d));
+    };
+  const rows = Math.max(1, Math.floor(h / 240)),
+    columns = Math.max(1, Math.floor(w / 240));
+  for (let y = 12; y < h - 12; y += rows) for (let x = 12; x < w - 12; x++) look(y * w + x, 1, 10);
+  for (let x = 12; x < w - 12; x += columns) for (let y = 12; y < h - 12; y++) look(y * w + x, w, 10);
+  // Edges that run nearly along a row look wide, so the steeper part of them counts.
+  return found.length < 40 ? 1 : found.sort((p, q) => p - q)[Math.floor(found.length * 0.35)]!;
+}
+
+/**
+ * White letters with a dark edge, on a white page, are not holes in the edge: what such an edge shuts in becomes a piece
+ * of its own in the colour of the ground.
+ */
+function giveBack(
+  a: Uint8Array,
+  b: Uint8Array,
+  share: Float32Array,
+  label: Uint8Array,
+  w: number,
+  h: number,
+  palette: Rgb[],
+  ground: number,
+  least: number,
+): void {
+  // On a dark or grey ground such places are the gaps between letters.
+  if (Math.min(...palette[ground]!) < 200) return;
+  const frame = edgeColor(label, w, h, palette.length, ground, false);
+  if (frame < 0) return;
+  const c = components(
+      Uint8Array.from(label, (v) => (v === ground ? 1 : 0)),
+      w,
+      h,
+      1,
+      undefined,
+      false,
+    ),
+    open = new Uint8Array(c.count + 1),
+    n = w * h;
+  for (let i = 0; i < n; i++) {
+    const q = c.labels[i]!,
+      x = i % w;
+    if (!q) continue;
+    if (!x || x === w - 1 || i < w || i >= n - w || c.area[q]! < least) open[q] = 1;
+    else for (const j of [i - 1, i + 1, i - w, i + w]) if (label[j] !== ground && label[j] !== frame) open[q] = 1;
+  }
+  open[0] = 1;
+  // One or two such places are the inside of a ring; a row of them is lettering.
+  if (open.reduce((s, v) => s + (v ? 0 : 1), 0) < 4) return;
+  const own = palette.push(palette[ground]!) - 1;
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (a[i] !== ground && b[i] !== ground) continue;
+      let q = c.labels[i]!;
+      // On the slope of a soft edge the piece itself may be a few pixels away.
+      for (let d = 1; !q && d < 5; d++) for (const j of [i - d, i + d, i - w * d, i + w * d]) q ||= c.labels[j] ?? 0;
+      if (open[q]) continue;
+      if (a[i] === ground) a[i] = own;
+      if (b[i] === ground) b[i] = own;
+      if (share[i]! > 0.5 ? b[i] === own : a[i] === own) label[i] = own;
+    }
 }
 
 function beside(v: Float32Array, w: number, h: number, x: number, y: number): boolean {
@@ -480,15 +726,6 @@ function beside(v: Float32Array, w: number, h: number, x: number, y: number): bo
         yy = y + dy;
       if (xx >= 0 && yy >= 0 && xx < w && yy < h && v[yy * w + xx]! >= 0.5) return true;
     }
-  return false;
-}
-
-function holdsOwn(loop: number[], own: Float32Array, w: number, h: number): boolean {
-  for (let i = 0; i < loop.length; i += 2) {
-    const x = Math.round(loop[i]!),
-      y = Math.round(loop[i + 1]!);
-    if (x >= 0 && y >= 0 && x < w && y < h && (own[y * w + x]! >= 0.5 || beside(own, w, h, x, y))) return true;
-  }
   return false;
 }
 
@@ -548,19 +785,95 @@ function unmix(data: Uint8ClampedArray, w: number, h: number, palette: Rgb[]): {
 }
 
 /**
+ * The same for a picture with wide edges. Every pixel on a slope is followed up and down it to the two even colours it
+ * lies between, as far as its own colour really is a blend of them.
+ */
+function unmixSoft(data: Uint8ClampedArray, w: number, h: number, palette: Rgb[], soft: number): ReturnType<typeof unmix> {
+  const n = w * h,
+    a = new Uint8Array(n),
+    share = new Float32Array(n),
+    kin = (c: Rgb) => {
+      let best = 0,
+        d = Infinity;
+      for (let k = 0; k < palette.length; k++) {
+        const e = near(palette[k]!, 0, c, 0);
+        if (e < d) [best, d] = [k, e];
+      }
+      return best;
+    },
+    at = (x: number, y: number): Rgb => {
+      const p = (clamp(Math.round(y), 0, h - 1) * w + clamp(Math.round(x), 0, w - 1)) * 4;
+      return [data[p]!, data[p + 1]!, data[p + 2]!];
+    },
+    far = Math.ceil(2.2 * soft) + 1;
+  for (let i = 0; i < n; i++) a[i] = kin([data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]);
+  const b = a.slice(),
+    first = a.slice();
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x,
+        p = i * 4;
+      let gx = 0,
+        gy = 0,
+        most = 0;
+      for (let k = 0; k < 3; k++) {
+        const dx = data[p + 4 + k]! - data[p - 4 + k]!,
+          dy = data[p + w * 4 + k]! - data[p - w * 4 + k]!;
+        if (dx * dx + dy * dy > most) [gx, gy, most] = [dx, dy, dx * dx + dy * dy];
+      }
+      if (most < 18 * 18) continue;
+      const l = Math.sqrt(most),
+        ux = gx / l,
+        uy = gy / l,
+        c = at(x, y),
+        // Out along the slope until the colour stops changing.
+        end = (way: 1 | -1): Rgb => {
+          let now = c;
+          for (let d = 1; d <= far; d++) {
+            const q = at(x + ux * d * way, y + uy * d * way);
+            if (near(q, 0, now, 0) < 7 || near(q, 0, c, 0) < near(now, 0, c, 0)) break;
+            now = q;
+          }
+          return now;
+        },
+        low = end(-1),
+        high = end(1),
+        m = between(c, low, high);
+      if (near(low, 0, high, 0) < ONE * 1.5 || m.off > 26) continue;
+      const u = kin(low),
+        v = kin(high);
+      if (u === v) {
+        a[i] = b[i] = u;
+        continue;
+      }
+      a[i] = u;
+      b[i] = v;
+      share[i] = m.t;
+    }
+  // What still stands alone among others is noise.
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (a[i] !== b[i] || first[i - 1] === a[i] || first[i + 1] === a[i] || first[i - w] === a[i] || first[i + w] === a[i]) continue;
+      a[i] = b[i] = first[i - 1]!;
+    }
+  return { a, b, share };
+}
+
+/**
  * Pixels round off every corner. Where two clean sides run towards each other, the point where they
  * would meet is put back, as far as the picture still shows a trace of it.
  */
-function sharpen(loop: number[], field: Uint8Array, w: number, h: number, unit: number): RawPath {
+function sharpen(loop: number[], field: Uint8Array, w: number, h: number, unit: number, soft: number): RawPath {
   const flat: number[] = [];
   for (let i = 0; i < loop.length; i += 2) flat.push(loop[i]!, loop[i + 1]!, 0);
   const s = resample(flat, true, 0.75),
     n = s.n,
-    reach = Math.max(4, 5 * unit) / s.step;
+    reach = (Math.max(4, 5 * unit) * soft) / s.step;
   const points: number[] = [];
   for (let i = 0; i < n; i++) points.push(round2(s.x[i]!), round2(s.y[i]!), 0);
   const corners = n < reach * 5 ? [] : findCorners(s, reach, 1.15),
-    skip = 2.2 / s.step,
+    skip = (2.2 * soft) / s.step,
     span = Math.max(5, 7 * unit) / s.step;
   const side = (c: number, dir: 1 | -1) => {
     // Straight line through the samples just past the rounded part.
@@ -612,10 +925,10 @@ function sharpen(loop: number[], field: Uint8Array, w: number, h: number, unit: 
     if (t < 0 || far > 40 * unit) continue;
     // Both directions run towards the corner, so opposite ones make a needle and equal ones no corner at all.
     const half = Math.acos(clamp(p.dx * q.dx + p.dy * q.dy, -1, 1)) / 2,
-      own = 1.1 / Math.max(0.05, Math.sin(half));
+      own = Math.min(1.1 / Math.max(0.05, Math.sin(half)), soft > 1.25 ? 3 * soft : Infinity);
     // What a pixel grid alone rounds off. Anything rounder was drawn round, except a tip that fades out.
     let go = Math.min(far, own);
-    if (half < 0.5) while (go < far && trace(cx + ((x - cx) * go) / far, cy + ((y - cy) * go) / far) > 14) go += 0.5;
+    if (half < 0.5) while (go < Math.min(far, soft > 1.25 ? own : far) && trace(cx + ((x - cx) * go) / far, cy + ((y - cy) * go) / far) > 14) go += 0.5;
     else if (far > own) continue;
     const k = far > 0 ? Math.min(1, go / far) : 0,
       tx = cx + (x - cx) * k,

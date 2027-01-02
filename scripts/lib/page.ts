@@ -8,7 +8,7 @@ const kept = new Map<string, FontData>();
 /** The lettering the app ships. */
 export function fontOf(id: string): FontData {
   let f = kept.get(id);
-  if (!f) kept.set(id, (f = JSON.parse(readFileSync(new URL(`../../apps/studio/public/fonts/${id}.json`, import.meta.url), 'utf8')) as FontData));
+  if (!f) kept.set(id, (f = JSON.parse(readFileSync(`apps/studio/public/fonts/${id}.json`, 'utf8')) as FontData));
   return f;
 }
 const loops = (list: number[][]) =>

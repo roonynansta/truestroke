@@ -19,6 +19,7 @@ import {
 import { drawLayer, drawObject } from '../canvas/compose';
 import { paintEngine } from '../engine/client';
 import { useApp } from './app';
+import { hasPieces, pickPieces, recolourPicked } from './pieces';
 import { change, currentDoc, editSelected, endMerge, select, setTools, useEditor } from './editor';
 
 export type Paint = FillStyle & { color: string };
@@ -140,6 +141,14 @@ export async function pourAt(p: { x: number; y: number }): Promise<void> {
   if (!d || d.id !== start.id) return;
   const under = fillAt(d, p, true) ?? fillAt(d, p);
   // Letters and the parts of a template take paint as a whole, unless the artist's own lines close off an area on top.
+  if (under?.group && hasPieces(d)) {
+    // Traced artwork: the letter, word or colour under the tap takes the new colour and keeps its shades.
+    pickPieces(d, under);
+    recolourPicked(look.color);
+    endMerge();
+    select([]);
+    return;
+  }
   if (under && under.origin !== 'fill' && (under.text || !id || r.open.has(id))) {
     change('Repaint', (q) => updateObjects(q, new Set([under.id]), (o) => ({ ...o, ...look })));
     return;
@@ -208,7 +217,8 @@ export function clearColour(): void {
 export function takeAt(p: { x: number; y: number }): void {
   const d = currentDoc(),
     o = d && fillAt(d, p);
-  select(o ? [o.id] : []);
+  if (d && o?.group && hasPieces(d)) pickPieces(d, o);
+  else select(o ? [o.id] : []);
   if (o?.fill) setTools({ paint: { ...o.fill, color: o.color } });
   else useApp.getState().toast('Nothing is coloured there yet. Choose “Fill” and tap it.');
 }

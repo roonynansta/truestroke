@@ -26,7 +26,7 @@ export interface Jobs {
   /** Decodes an upload and keeps it under `key` for later jobs. */
   open: {
     in: { key: string; blob: Blob; maxPixels: number };
-    out: { width: number; height: number; fullWidth: number; fullHeight: number; paper: PaperDetection | null; art: ArtLook };
+    out: { width: number; height: number; fullWidth: number; fullHeight: number; paper: PaperDetection | null; art: ArtLook; cutOut: boolean };
   };
   /** Fast, reduced preview for slider movement. */
   preview: { in: { key: string; geometry: ScanGeometry; tone: ToneParams; maxSide: number }; out: { bitmap: ImageBitmap } };

@@ -18,6 +18,7 @@ import {
 } from '@truestroke/core';
 import { useApp } from './app';
 import { areas, colourLayer, fillAt, pourAt } from './colour';
+import { hasPieces, pickPieces } from './pieces';
 import { change, currentDoc, editSelected, endMerge, select, setTools, useEditor } from './editor';
 
 export const themeOf = (d: TrueStrokeDocument): LogoTheme | undefined => LOGO_THEMES.find((t) => t.id === d.look?.theme);
@@ -188,6 +189,16 @@ export async function tapArea(p: { x: number; y: number }): Promise<void> {
   if (!d) return;
   setTools({ pour: false });
   let o = fillAt(d, p, true) ?? fillAt(d, p);
+  if (hasPieces(d)) {
+    if (o?.group) {
+      pickPieces(d, o);
+      return;
+    }
+    if (!o) {
+      select([]);
+      return;
+    }
+  }
   if (!o || (backdropOf(d)?.objects.includes(o) && !outside(d, p))) {
     const before = new Set((colourLayer(d)?.objects ?? []).map((q) => q.id)),
       theme = themeOf(d) ?? LOGO_THEMES[0]!,

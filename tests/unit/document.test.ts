@@ -279,7 +279,10 @@ const project = (): TrueStrokeDocument => {
   let d = createDocument('Cat & <friends>', 200, 100);
   d = updateLayer(d, d.activeLayer, (l) => ({
     ...(l as VectorLayer),
-    objects: [stroke(), { ...stroke(10, 50, 90, 70), opacity: 0.5, raw: [{ points: [1, 2, 3, 4, 5, 6], closed: false }], sources: ['q'], edited: true }],
+    objects: [
+      { ...stroke(), group: { part: 'g_a1-3', word: 'g_a1-w1', line: 'g_a1-l1' } },
+      { ...stroke(10, 50, 90, 70), opacity: 0.5, raw: [{ points: [1, 2, 3, 4, 5, 6], closed: false }], sources: ['q'], edited: true },
+    ],
   }));
   d = addLayer(d, rasterLayer('Photo', { role: 'original', asset: 'img', opacity: 0.4 }));
   return {
@@ -337,11 +340,17 @@ describe('project files', () => {
       name: 7,
       evil: 1,
       background: 'url(x)',
-      layers: [{ type: 'vector', objects: [{ paths: [{ nodes: [{ x: 'a', y: 1e99, w: -4 }] }], color: '"><script>' }, null, { paths: 'no' }] }],
+      layers: [
+        {
+          type: 'vector',
+          objects: [{ paths: [{ nodes: [{ x: 'a', y: 1e99, w: -4 }] }], color: '"><script>', group: { part: '<b>', word: 4 } }, null, { paths: 'no' }],
+        },
+      ],
     });
     const o = (d.layers[0] as VectorLayer).objects;
     expect(o).toHaveLength(1);
     expect(o[0]!.color).toBe('#1c1b1a');
+    expect(o[0]!.group).toBeUndefined();
     expect(o[0]!.paths[0]!.nodes[0]).toMatchObject({ x: 0, y: 1e6, w: 0 });
     expect(d.background).toBe('#ffffff');
     expect('evil' in d).toBe(false);

@@ -122,7 +122,8 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
     name: name ?? (file.name.replace(/\.[^.]+$/, '') || 'Untitled drawing'),
     width: info.width,
     height: info.height,
-    background: logo || art.lightOnDark ? art.ground : '#ffffff',
+    // What was see-through stays see-through.
+    background: logo && info.cutOut ? 'transparent' : logo || art.lightOnDark ? art.ground : '#ffffff',
     layers: [
       rasterLayer('Original Photograph', { role: 'original', locked: true, visible: false }),
       rasterLayer('Prepared Scan', { role: 'prepared', visible: false }),
@@ -140,7 +141,7 @@ export async function importPhoto(file: File, name?: string): Promise<boolean> {
   if (info.width < info.fullWidth)
     say(`This photo is very large, so it is worked on at ${info.width} × ${info.height}. The full original stays in the project.`);
   if (art.simple) say('This looks like a shiny logo, so you get its outline with one colour inside.');
-  else if (logo) say('This looks like a logo, so it will become solid shapes with crisp edges. You can change that in the Lines step.');
+  else if (logo) say('This looks like a logo, so it becomes solid shapes. Later, tap a letter or any other part to recolour or move it.');
   else if (art.lightOnDark) say('This is light on dark, so the light marks will be traced. You can change that in the Lines step.');
   if (!logo && Math.max(info.fullWidth, info.fullHeight) < 1000)
     say('This picture is small, so thin lines may break. The full-size photo from the camera, not one sent through a chat, gives cleaner lines.');

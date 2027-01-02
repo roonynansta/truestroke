@@ -1,4 +1,22 @@
-import { accessible, blank, button, download, drag, draw, expect, importPhoto, LOGO, refine, SAMPLE, SHINY, strokeCount, test, trace } from './kit';
+import {
+  accessible,
+  blank,
+  button,
+  CARD,
+  download,
+  drag,
+  draw,
+  expect,
+  importPhoto,
+  letterL,
+  LOGO,
+  refine,
+  SAMPLE,
+  SHINY,
+  strokeCount,
+  test,
+  trace,
+} from './kit';
 
 test('home screen offers every way to start', async ({ page }) => {
   await page.goto('./');
@@ -189,10 +207,34 @@ test('a white logo on black becomes shapes, and one tap recolours them all', asy
   await draw(page);
   await button(page, 'Select all').click();
   await expect(page.locator('.status')).toContainText('5 selected');
-  await button(page, 'Colour #d9902f').click();
-  await expect(button(page, 'Colour #d9902f')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Colour #ff8b12').click();
+  await expect(button(page, 'Colour #ff8b12')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Select none').click();
   await expect(page.locator('.status')).toContainText('5 strokes');
+});
+
+test('a title card comes apart into letters that can be recoloured and moved', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#photo-input').setInputFiles(CARD());
+  await expect(page.getByText(/looks like a logo/)).toBeVisible({ timeout: 20_000 });
+  await button(page, 'Find the lines').click();
+  await expect(button(page, 'Refine these shapes')).toBeEnabled({ timeout: 40_000 });
+  await button(page, 'Refine these shapes').click();
+  await expect(page.getByText('What changed')).toBeVisible({ timeout: 20_000 });
+  await draw(page);
+  await page.keyboard.press('v');
+  await page.waitForTimeout(600);
+  const at = await letterL(page);
+  await drag(page, [at, at]);
+  await expect(page.getByText('One letter')).toBeVisible();
+  await page.screenshot({ path: 'test-results/look/card-1-letter.png' });
+  await page.getByText('Word', { exact: true }).click();
+  await button(page, 'Colour #2f7dff').click();
+  await page.getByText('Letter', { exact: true }).click();
+  await drag(page, [at, [at[0], at[1] - 0.1]]);
+  await expect(button(page, 'Undo: Move')).toBeEnabled();
+  await page.screenshot({ path: 'test-results/look/card-2-moved.png' });
+  await accessible(page);
 });
 
 test('a dropped picture opens', async ({ page }) => {

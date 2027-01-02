@@ -42,6 +42,14 @@ A picture is looked at once when it is imported, before anything is traced.
 
 **Logos and flat art.** One even ground without any paper grain, a few even colours and mostly wide areas mean clean artwork. It is not thinned to lines. Every area becomes a filled shape in its own colour. A pixel on an edge is a blend of the two colours that meet there, and its share of each puts the edge where it was drawn, to a fraction of a pixel. Corners that the pixel grid rounded off are put back where their two sides meet, and sides that are straight to within a pixel become straight. Shapes that touch reach a little way under each other, so no hairline shows between them.
 
+**Finished pictures.** A title card has shine and fades, so it is not flat, and its even ground can be taken for paper. It counts as finished artwork when its surfaces are smooth, more than half of it lies in wide solid areas, and it is either cut out (see-through around it) or has the same colour all along its border. None of 900 drawings and notes on paper passes that.
+
+**Soft edges.** The width of the edges is measured first. When they are wide, as in an enlarged screenshot, the middle of an edge would pass for a colour of its own, so each pixel on a slope is followed down both sides to the two even colours it lies between. Corners are then sharpened less.
+
+**Letters, words and lines** (`extract/parts.ts`). Titles often have one dark edge around all letters, which ties everything to one piece. That edge is the colour that touches the ground most and has others on its inner side; it is taken out, and what is left falls into letters and things. Pieces that run into each other are cut at their necks: the piece is pared down from all sides until it falls into parts about as tall as the whole, and these grow back until they meet. Dots join their letter. Letters of like height and colour next to each other make a line, and the clearly wider gaps, measured with the slant taken out, part its words. Each shape keeps this as its `group`. The edge itself is laid under all letters as one piece.
+
+**New colours for a letter** (`fill/recolour.ts`). Its main colour becomes the new one. Every other shade keeps its share of the way to white or black, its share of the strength, and a part of its turn of hue, in OKLCH. Letters of one line start from the same main colour.
+
 **Shiny logos** (`extract/simple.ts`). Shine, shadows and fades have no edges, so following every tone of them gives ragged patches. A picture counts as a shiny logo when its border is one even colour, at least one area is wider than 6% of the picture, and half of the art or more is strongly coloured. Photos of paper fail on the first count and pens on the other two. What is certain in such a logo is where it stops and where its outline stops:
 
 1. Everything unlike the border's colour is the logo. Its edge is placed by how far each pixel's colour has gone from the ground.

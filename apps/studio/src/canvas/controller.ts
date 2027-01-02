@@ -28,6 +28,7 @@ import { useApp } from '../state/app';
 import { onAssetReady } from '../state/assets';
 import { areas, pourAt, takeAt } from '../state/colour';
 import { easyOn } from '../state/easy';
+import { pickPieces, pickedPieces, wholePieces, withPieces } from '../state/pieces';
 import { keepColours, tapArea } from '../state/look';
 import { addText } from '../state/text';
 import type { NodeRef, Tool } from '../state/editor';
@@ -299,6 +300,11 @@ export class CanvasController {
       return;
     }
     if (tool === 'fill') {
+      // In the easy view a picked letter is moved by dragging it, and sized by its handles.
+      if (movesPicked() && (this.handleAt(at) || s.selection.has(this.hit(p)?.id ?? ''))) {
+        this.selectDown(p, at, e, s.selection);
+        if (this.drag) return;
+      }
       this.drag = { kind: 'pour', at, p };
       return;
     }
@@ -450,7 +456,7 @@ export class CanvasController {
       case 'lasso': {
         const all = pickableObjects(currentDoc()!);
         const hit = g.kind === 'lasso' ? inLasso(all, g.points) : this.overlay.marquee ? inRect(all, this.overlay.marquee) : [];
-        select([...(g.add ? s.selection : []), ...hit.map((o) => o.id)]);
+        select([...(g.add ? s.selection : []), ...wholePieces(currentDoc()!, hit)]);
         // A tap on a marked place asks what should go there.
         if (g.kind === 'marquee' && !this.overlay.marquee) {
           const spot = s.view.guides ? spotAt(g.from) : -1;
@@ -464,6 +470,12 @@ export class CanvasController {
       }
       case 'transform':
         if (g.moved && s.live) this.commitLive(g.mode === 'move' ? 'Move' : g.mode === 'rotate' ? 'Rotate' : 'Scale');
+        else if (!g.moved && g.mode === 'move') {
+          // A tap on one of several picked pieces takes that one up alone.
+          const d = currentDoc()!,
+            o = this.hit(g.from);
+          if (o?.group && withPieces(d, o).length < s.selection.size) pickPieces(d, o);
+        }
         break;
       case 'node':
         if (g.moved && s.live) this.commitLive(g.part === 'point' ? 'Move point' : 'Bend curve', true);
@@ -712,12 +724,13 @@ export class CanvasController {
     if (o) {
       if (e.shiftKey) {
         const next = new Set(selection);
-        if (next.has(o.id)) next.delete(o.id);
-        else next.add(o.id);
+        for (const id of withPieces(currentDoc()!, o))
+          if (selection.has(o.id)) next.delete(id);
+          else next.add(id);
         select(next);
         return;
       }
-      if (!selection.has(o.id)) select([o.id]);
+      if (!selection.has(o.id)) pickPieces(currentDoc()!, o);
     }
     const box = selectionBox();
     if (box) this.drag = { kind: 'transform', base: selectedObjects(), from: p, box, mode: handle ?? 'move', moved: false };
@@ -872,6 +885,9 @@ export class CanvasController {
     setEd({ nodes: [{ path: spot.path, node: spot.seg + 1 }] });
   };
 }
+
+/** True in the easy view while letters or parts of a traced picture are picked up. */
+export const movesPicked = (): boolean => ed().tool === 'fill' && easyOn() && pickedPieces().length > 0;
 
 /** The marked place under a point, or -1. */
 export function spotAt(p: Point): number {

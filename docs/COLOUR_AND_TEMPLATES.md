@@ -28,6 +28,17 @@ Colour goes on a layer of its own under your lines and reaches beneath them, so 
 
 **Change it later.** Tap a coloured area with the bucket to paint it again, or select it to change its material.
 
+## Change a logo or title card
+
+A finished picture is traced as shapes, and the app works out which of them make up each letter, word and line. In the easy view this is the **Colour** step. In the full view take **Select** (`V`).
+
+1. Tap a letter, a coin or any other part.
+2. Choose how far a tap reaches: **Letter, Word, Line, Colour** (everything in that colour) or **Shape** (one single shape).
+3. Pick a colour. Lighter and darker shades follow it, and the dark edge around the letters stays.
+4. Drag it to move it, pull a corner to size it, or delete it. The edge goes on underneath.
+
+The letters are shapes and not text. For other words, delete them and add new ones with the **Text** tool.
+
 ## Text
 
 Take the **Text** tool (`T`) and tap the page. Nine lettering styles come with the app. Letters can be stretched, slanted, bent along an arc, given an outline of any width and a solid block behind them, and filled with any material by the bucket. The words stay words: tap them again to type.

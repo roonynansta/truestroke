@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { FillStyle, History, Layer, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
+import type { FillStyle, History, Layer, Reach, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
 import {
   amend,
   commit,
@@ -44,6 +44,8 @@ export interface ToolSettings {
   paint: FillStyle & { color: string };
   /** Widest gap in a line that still holds colour in, in document pixels; null follows the drawing's size. */
   gap: number | null;
+  /** What a tap on traced artwork picks up. */
+  reach: Reach;
   /** The bucket fills areas, or picks one up to change it. */
   pour: boolean;
 }
@@ -115,6 +117,7 @@ const TOOLS: ToolSettings = {
   steady: 45,
   paint: fillStyle('glossy'),
   gap: null,
+  reach: 'part',
   pour: true,
 };
 
@@ -285,7 +288,7 @@ export function selectAll(color?: string): void {
   if (d) {
     select(
       selectable(d)
-        .filter((o) => !color || (o.color === color && !o.fill))
+        .filter((o) => !color || (o.color === color && (!o.fill || !!o.group)))
         .map((o) => o.id),
     );
     if (!['select', 'lasso', 'node'].includes(get().tool)) set({ tool: 'select' });

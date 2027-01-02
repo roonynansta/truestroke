@@ -1,8 +1,10 @@
 import type { Layer, Rect, TrueStrokeDocument, VectorLayer, VectorObject } from '@truestroke/core';
-import { displacementOf, flatOf, layerByRole, objectBounds, paperOf, timeStamp, unionBounds } from '@truestroke/core';
+import { displacementOf, flatOf, fromHex, layerByRole, objectBounds, paperOf, timeStamp, toHex, unionBounds } from '@truestroke/core';
 import { assetBitmap } from '../state/assets';
 import type { SourceName } from '../state/editor';
+import { easyOn } from '../state/easy';
 import { selectedObjects, useEditor } from '../state/editor';
+import { pickedPieces } from '../state/pieces';
 import type { Ctx } from './compose';
 import { blueprint, drawLayer, drawObject, shapeOf } from './compose';
 import { forgetWaiting } from './paints';
@@ -53,7 +55,7 @@ export function sceneSize(): { width: number; height: number; kind: string } {
   return { width: d.width, height: d.height, kind: 'art' };
 }
 
-function artboard(ctx: Ctx, d: { width: number; height: number }, background: string, zoom: number): void {
+function artboard(ctx: Ctx, d: { width: number; height: number; scan?: { ground: string } | null }, background: string, zoom: number): void {
   ctx.globalAlpha = 1;
   if (background !== 'transparent') {
     ctx.fillStyle = background;
@@ -64,9 +66,11 @@ function artboard(ctx: Ctx, d: { width: number; height: number }, background: st
     tile = document.createElement('canvas');
   tile.width = tile.height = 2;
   const t = tile.getContext('2d')!;
-  t.fillStyle = '#ffffff';
+  // White letters need darker squares behind them.
+  const pale = !d.scan || Math.min(...fromHex(d.scan.ground)) > 200;
+  t.fillStyle = pale ? '#ffffff' : d.scan!.ground;
   t.fillRect(0, 0, 2, 2);
-  t.fillStyle = '#dcdcd8';
+  t.fillStyle = pale ? '#dcdcd8' : toHex(fromHex(d.scan!.ground).map((v) => v + 22) as [number, number, number]);
   t.fillRect(0, 0, 1, 1);
   t.fillRect(1, 1, 1, 1);
   const p = ctx.createPattern(tile, 'repeat')!;
@@ -443,7 +447,7 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
           }
         }),
       );
-  } else if (chosen.length && s.tool === 'select') {
+  } else if (chosen.length && (s.tool === 'select' || (s.tool === 'fill' && easyOn() && pickedPieces().length > 0))) {
     const b = selectionBox();
     if (b) {
       const x = b.x * v.zoom + v.x - FRAME,

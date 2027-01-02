@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { titleCard } from '../../scripts/lib/cards';
 import { emblem, glossyIcon } from '../../scripts/lib/logos';
 import { encodePng } from '../../scripts/lib/png';
 
@@ -30,6 +31,14 @@ export const SAMPLE = (n: string) => `apps/studio/public/samples/${n}.jpg`;
 export const SHINY = async () => Buffer.from(encodePng(await glossyIcon('bolt', 240)));
 /** An invented white emblem on black. */
 export const LOGO = () => Buffer.from(encodePng(emblem(900, '#000000', { main: '#ffffff', second: '#ffffff' })));
+/** An invented title card, see-through, as people export them. */
+export const CARD = () => ({ name: 'card.png', mimeType: 'image/png', buffer: Buffer.from(encodePng(titleCard(1000, 1000))) });
+/** The L of GOLD on it, as shares of the canvas that shows all of it. */
+export async function letterL(page: Page): Promise<[number, number]> {
+  const b = (await page.getByTestId('canvas').boundingBox())!,
+    side = Math.min(b.width, b.height) * 0.9;
+  return [0.5 - (0.13 * side) / b.width, 0.5 - (0.06 * side) / b.height];
+}
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
 export async function importPhoto(page: Page, file = SAMPLE('cat-angled')) {

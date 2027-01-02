@@ -71,8 +71,10 @@ import { selectionBox } from '../canvas/render';
 import { IconButton, Section, Segments, Slider, Switch } from '../ui/kit';
 import { ShadeChoice } from './Shades';
 import { paintOf, setPaint } from '../state/colour';
+import { hasPieces, pickedPieces, piecesName } from '../state/pieces';
 import { ColourPanel, LightSection, PaintControls } from './colour';
 import { ColorRow, Panel } from './parts';
+import { PieceColor, ReachChoice } from './pieces';
 import { PageSections } from './templates';
 import { TextSection, TrimSection } from './text';
 
@@ -746,7 +748,8 @@ function SelectionPanel() {
     tool = useEditor((s) => s.tool);
   const chosen = selectedObjects(),
     [own, setOwn] = useState<RefineParams>(() => doc.scan?.refine ?? refineDefaultsFor(doc.width, doc.height));
-  const first = chosen[0];
+  const first = chosen[0],
+    pieces = pickedPieces().length > 0;
   if (!first || !selection.size) return null;
   const strokes = chosen.filter((o) => o.kind === 'stroke'),
     filled = chosen.filter((o) => o.fill),
@@ -762,20 +765,29 @@ function SelectionPanel() {
       {chosen.length === 1 && first.text && <TextSection key={first.id} o={first} />}
       <Section
         title={
-          chosen.length > 1
-            ? `${chosen.length} ${strokes.length ? 'strokes' : 'shapes'} selected`
-            : first.kind === 'shape'
-              ? first.text
-                ? 'Selected text'
-                : first.picture
-                  ? 'Selected picture'
-                  : first.origin === 'fill'
-                    ? 'Coloured area'
-                    : 'Selected shape'
-              : 'Selected stroke'
+          pieces
+            ? piecesName(chosen)
+            : chosen.length > 1
+              ? `${chosen.length} ${strokes.length ? 'strokes' : 'shapes'} selected`
+              : first.kind === 'shape'
+                ? first.text
+                  ? 'Selected text'
+                  : first.picture
+                    ? 'Selected picture'
+                    : first.origin === 'fill'
+                      ? 'Coloured area'
+                      : 'Selected shape'
+                : 'Selected stroke'
         }
       >
-        {chosen.some((o) => !o.fill && !o.picture) && (
+        {pieces && (
+          <>
+            <ReachChoice />
+            <PieceColor />
+            <p className="note">Lighter and darker shades follow the colour. Drag to move it, or pull a corner to size it.</p>
+          </>
+        )}
+        {!pieces && chosen.some((o) => !o.fill && !o.picture) && (
           // Coloured areas keep their own paint when lines are recoloured along with them.
           <ColorRow
             value={chosen.find((o) => !o.fill && !o.picture)!.color}
@@ -847,10 +859,10 @@ function SelectionPanel() {
           <p className="note">Double-click the line to add a point there. Drag a round handle to bend the curve; hold Alt to move one side only.</p>
         </Section>
       )}
-      {chosen.some((o) => o.kind === 'shape' && !o.picture) && !chosen.every((o) => o.origin === 'fill') && (
+      {!(pieces && chosen.length > 1) && chosen.some((o) => o.kind === 'shape' && !o.picture) && !chosen.every((o) => o.origin === 'fill') && (
         <TrimSection list={chosen.filter((o) => o.kind === 'shape')} />
       )}
-      {onlyFilled && (
+      {onlyFilled && !(pieces && chosen.length > 1) && (
         <>
           <PaintControls paint={paintOf(first)!} set={setPaint} />
           <LightSection />
@@ -904,13 +916,19 @@ function SelectSection() {
   const doc = useDoc(),
     selection = useEditor((s) => s.selection);
   const all = selectable(doc),
-    lines = all.filter((o) => !o.fill),
+    lines = all.filter((o) => !o.fill || (o.group && hasPieces(doc))),
     colors = new Map<string, number>();
   if (!all.length) return null;
   for (const o of lines) colors.set(o.color, (colors.get(o.color) ?? 0) + 1);
   const list = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8);
   return (
     <Section title="Select">
+      {!selection.size && hasPieces(doc) && (
+        <>
+          <ReachChoice />
+          <p className="note">Tap a letter or any other part of the picture. Then recolour it, move it or size it.</p>
+        </>
+      )}
       <div className="buttons">
         <button className="btn" disabled={selection.size === all.length} onClick={() => selectAll()}>
           Select all
@@ -922,7 +940,12 @@ function SelectSection() {
       {colors.size > 1 && (
         <div className="same-color" role="group" aria-label="Select by colour">
           {list.map(([color, n]) => (
-            <button key={color} type="button" onClick={() => selectAll(color)} aria-label={`Select every ${colorName(color).toLowerCase()} line, ${n}`}>
+            <button
+              key={color}
+              type="button"
+              onClick={() => selectAll(color)}
+              aria-label={`Select every ${colorName(color).toLowerCase()} ${hasPieces(doc) ? 'shape' : 'line'}, ${n}`}
+            >
               <i style={{ background: color }} />
               <span>All {colorName(color).toLowerCase()}</span>
               <small>{n}</small>

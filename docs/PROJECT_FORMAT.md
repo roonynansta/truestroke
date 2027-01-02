@@ -37,6 +37,7 @@ The `TrueStrokeDocument` type in `packages/core/src/document/document.ts`. In sh
 - letters have `text`: the words, the lettering style, size, spacing, bend and slant. Their shapes are stored too, so a reader that ignores `text` still draws them right
 - an object may have a `trim` (an outline and a block behind it) or a `picture` (an asset cut out along the shape)
 - an object may have a `role` that says what it was taken for when the drawing was coloured in one tap (`letter`, `banner`, `frame` and so on)
+- a traced shape may have a `group`: the `part` (letter or thing) it is a piece of, and the `word` and `line` that part stands in. A `part` that ends in `-0` is the edge around everything
 - a vector layer may have an `edge`, one outline around everything on it, with a `drop` that gives it depth and an `outer` line around that
 - `look` remembers the colour set, how much thicker the lines were made, and which refinement the colours were fitted to
 - `light` is the lamp that shades the fills: where it stands, how strong, soft or in steps

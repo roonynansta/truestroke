@@ -5,6 +5,7 @@ import {
   extractDrawing,
   findRegions,
   fitRaster,
+  layOnBackdrop,
   lightSurface,
   lookAtArt,
   makeSurface,
@@ -16,7 +17,7 @@ import type { EncodedImage, Jobs, JobName, Reply, Request } from './protocol';
 
 const SMALL = 1000;
 
-async function decode(blob: Blob, maxPixels = Infinity): Promise<{ raster: Raster; fullWidth: number; fullHeight: number }> {
+async function decode(blob: Blob, maxPixels = Infinity): Promise<{ raster: Raster; cutOut: boolean; fullWidth: number; fullHeight: number }> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
@@ -30,32 +31,10 @@ async function decode(blob: Blob, maxPixels = Infinity): Promise<{ raster: Raste
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, width, height);
   const raster = ctx.getImageData(0, 0, width, height) as Raster;
-  layOnBackdrop(raster);
-  const out = { raster, fullWidth: bitmap.width, fullHeight: bitmap.height };
+  const cutOut = layOnBackdrop(raster);
+  const out = { raster, cutOut, fullWidth: bitmap.width, fullHeight: bitmap.height };
   bitmap.close();
   return out;
-}
-
-/** See-through pictures get a backdrop their art stands out from: white, or dark for white art. */
-function layOnBackdrop({ data }: Raster): void {
-  let clear = 0,
-    solid = 0,
-    pale = 0;
-  for (let p = 0; p < data.length; p += 4) {
-    if (data[p + 3]! < 255) clear++;
-    if (data[p + 3]! > 200) {
-      solid++;
-      if (Math.min(data[p]!, data[p + 1]!, data[p + 2]!) > 200) pale++;
-    }
-  }
-  if (!clear) return;
-  const back = pale > solid * 0.25 ? [29, 31, 33] : [255, 255, 255];
-  for (let p = 0; p < data.length; p += 4) {
-    const a = data[p + 3]! / 255;
-    if (a === 1) continue;
-    for (let k = 0; k < 3; k++) data[p + k] = data[p + k]! * a + back[k]! * (1 - a);
-    data[p + 3] = 255;
-  }
 }
 
 const toImageData = (r: Raster) => new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height);
@@ -87,15 +66,15 @@ export function createEngineHost(post: (reply: Reply, transfer: Transferable[]) 
   type Progress = (stage: string, fraction: number) => void;
   const handlers: { [J in JobName]: (p: Jobs[J]['in'], progress: Progress) => Promise<{ result: Jobs[J]['out']; transfer?: Transferable[] }> } = {
     async open({ key, blob, maxPixels }) {
-      const { raster, fullWidth, fullHeight } = await decode(blob, maxPixels);
+      const { raster, cutOut, fullWidth, fullHeight } = await decode(blob, maxPixels);
       const small = fitRaster(raster, SMALL);
       photos.clear();
       photos.set(key, { full: raster, small, scale: small.width / raster.width });
       straight = null;
-      let art = lookAtArt(raster);
-      const paper = art.flat || art.glossy ? null : detectPaper(raster);
+      let art = lookAtArt(raster, null, cutOut);
+      const paper = art.solid || art.flat ? null : detectPaper(raster);
       if (paper) art = lookAtArt(raster, paper.quad);
-      return { result: { width: raster.width, height: raster.height, fullWidth, fullHeight, paper, art } };
+      return { result: { width: raster.width, height: raster.height, fullWidth, fullHeight, paper, art, cutOut } };
     },
     async preview({ key, geometry, tone, maxSide }) {
       const { small, scale } = photo(key);

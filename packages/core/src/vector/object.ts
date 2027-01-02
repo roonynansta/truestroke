@@ -35,12 +35,21 @@ export interface VectorObject {
   trim?: Trim;
   /** What a coloured area was taken for when a whole logo was coloured at once. */
   role?: AreaRole;
+  /** Traced artwork: what this shape is a piece of. Shapes with the same `part` make one letter or one thing. */
+  group?: Group;
   /** Letters: the words and how they are set. Gone once the shapes are changed by hand. */
   text?: TextStyle;
   /** A picture cut out along the shape. */
   picture?: PlacedPicture;
   /** Raster layers only: paints out instead of painting in. */
   erase?: boolean;
+}
+
+export interface Group {
+  part: string;
+  /** Letters in a row have the word and the line they stand in. */
+  word?: string;
+  line?: string;
 }
 
 /** A stored image; `place` turns its pixels into document positions. */

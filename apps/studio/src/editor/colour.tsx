@@ -5,6 +5,8 @@ import { defaultLight, fillStyle, lightSurface, makeSurface, isLogoLook, MATERIA
 import { deleteSelected, endMerge, selectedObjects, setTools, useDoc, useEditor } from '../state/editor';
 import type { Paint } from '../state/colour';
 import { clearColour, colourLayer, gapFor, paintOf, pourAll, setLight, setPaint, setPour } from '../state/colour';
+import { pickedPieces, piecesName } from '../state/pieces';
+import { PieceColor, ReachChoice } from './pieces';
 import { toCanvas, toScreen, useViewport } from '../canvas/viewport';
 import { Section, Segments, Slider, Switch } from '../ui/kit';
 import { ThemeCards } from './looks';
@@ -154,6 +156,7 @@ export function ColourPanel() {
     { tools } = useEditor();
   useEditor((s) => s.selection);
   const filled = colourLayer(doc)?.objects.length ?? 0,
+    pieces = tools.pour ? [] : pickedPieces(),
     picked = tools.pour ? undefined : selectedObjects().find((o) => o.fill),
     gap = gapFor(doc);
   return (
@@ -184,7 +187,9 @@ export function ColourPanel() {
           {tools.pour
             ? 'Choose a look and colours, then tap inside your lines.'
             : picked
-              ? 'Everything you set here now changes this area.'
+              ? pieces.length
+                ? 'Pick a new colour. Its lighter and darker shades follow.'
+                : 'Everything you set here now changes this area.'
               : 'Tap an area that has colour to change it.'}
         </p>
         {picked && (
@@ -193,7 +198,13 @@ export function ColourPanel() {
           </button>
         )}
       </Section>
-      {(tools.pour || picked) && <PaintControls paint={paintOf(picked) ?? tools.paint} set={setPaint} />}
+      {pieces.length > 0 && (
+        <Section title={piecesName(pieces)}>
+          <ReachChoice />
+          <PieceColor />
+        </Section>
+      )}
+      {(tools.pour || (picked && !pieces.length)) && <PaintControls paint={paintOf(picked) ?? tools.paint} set={setPaint} />}
       <LightSection />
       <Section title="Gaps in the lines" open={false}>
         <Slider

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 - 2 January 2027
+
+**Title cards and other finished pictures, editable**
+
+- A finished picture, such as a title card with glossy letters and a dark edge, opens as solid shapes by itself. Before, it could be taken for a light pencil drawing and came out as broken lines
+- Letters, words and lines are recognised. In **Draw**, and in the **Colour** step of the easy view, tap a letter and choose how far the tap reaches: **Letter, Word, Line, Colour** or **Shape**. Drag it to move it, pull a corner to size it
+- A new colour carries its lighter and darker shades along, so gold letters become glossy blue ones. The dark edge stays
+- The edge goes on under the letters, so moving one leaves no hole
+- Enlarged and slightly blurred pictures get clean edges, with fewer than half the shapes. Letters that run into each other are cut apart
+- See-through pictures stay see-through, and get a backdrop that none of their colours is lost on while you work
+- In the easy view, pressing **Colour it** in the moment the lines are finished could bring you back to **Clean**
+
 ## 1.3.0 - 2 January 2027
 
 The first public version, under the MIT licence.

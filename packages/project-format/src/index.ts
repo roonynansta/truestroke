@@ -224,6 +224,13 @@ export function validateDocument(input: unknown): TrueStrokeDocument {
     if (isObj(v.fill)) out.fill = fill(v.fill);
     const role = AREA_ROLES.find((r) => r === v.role);
     if (role) out.role = role;
+    if (isObj(v.group)) {
+      const name = (q: unknown) => (typeof q === 'string' && /^[\w-]{1,60}$/.test(q) ? q : undefined),
+        part = name(v.group.part),
+        word = name(v.group.word),
+        line = name(v.group.line);
+      if (part) out.group = { part, ...(word ? { word } : {}), ...(line ? { line } : {}) };
+    }
     if (isObj(v.trim)) {
       const { outline: a, block: b } = v.trim;
       out.trim = {

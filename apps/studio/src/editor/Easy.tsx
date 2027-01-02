@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ChevronLeft,
+  Copy,
   Crop,
   Download,
   Eye,
@@ -19,10 +20,24 @@ import {
 import { EXTRACT_MODES } from '@truestroke/core';
 import { useApp } from '../state/app';
 import { colourLayer } from '../state/colour';
-import { deleteSelected, endMerge, redoStep, select, selectedObjects, setTool, setTools, setView, undoStep, useDoc, useEditor } from '../state/editor';
+import {
+  deleteSelected,
+  duplicateSelected,
+  endMerge,
+  redoStep,
+  select,
+  selectedObjects,
+  setTool,
+  setTools,
+  setView,
+  undoStep,
+  useDoc,
+  useEditor,
+} from '../state/editor';
 import { setEasy } from '../state/easy';
 import { applyTheme, backdropOf, edgeShare, hasOwnColours, keepColours, lookIsOld, setEdge, setLines, showBackdrop, showPaper } from '../state/look';
 import { leaveProject, toBlob } from '../state/projects';
+import { hasPieces, pickedPieces, piecesName } from '../state/pieces';
 import { carryDrawing } from '../state/templates';
 import { goTo, refineFor, setExtract, setMode, setRefine } from '../state/workflow';
 import { clearScale, renderDocument } from '../canvas/compose';
@@ -30,6 +45,7 @@ import { saveFile } from '../platform/save';
 import { IconButton, Menu, MenuItem, Segments, Slider, Switch } from '../ui/kit';
 import { Logo } from '../ui/Logo';
 import { partName, ThemeCards, ToneCards } from './looks';
+import { PieceColor, ReachChoice } from './pieces';
 import { ShadeChoice } from './Shades';
 import { Stage } from './Stage';
 
@@ -51,10 +67,20 @@ export function Easy() {
     history = useEditor((s) => s.history!),
     compare = useEditor((s) => s.view.compare);
   const [step, setStep] = useState<Step>(() => (doc.look ? 'colour' : 'clean')),
+    // From one step to the next there is a moment between two pieces of work.
+    [opening, setOpening] = useState(false),
     toast = useApp((s) => s.toast);
 
   /** Brings the drawing to where a step needs it. */
   const open = async (to: Step) => {
+    setOpening(true);
+    try {
+      await bring(to);
+    } finally {
+      setOpening(false);
+    }
+  };
+  const bring = async (to: Step) => {
     endMerge();
     select([]);
     setView({ compare: 'off', reference: 'off' });
@@ -86,7 +112,7 @@ export function Easy() {
 
   const past = history.past.at(-1)?.label,
     next = history.future[0]?.label,
-    ready = !!scan.stats && !busy;
+    ready = !!scan.stats && !busy && !opening;
   return (
     <div className="editor easy">
       <header className="easy-top">
@@ -251,8 +277,39 @@ function CleanSheet({ next, crop, ready }: { next: () => void; crop: () => void;
 function ColourSheet({ next, ready }: { next: () => void; ready: boolean }) {
   useEditor((s) => s.selection);
   const doc = useDoc(),
+    pieces = pickedPieces(),
     picked = selectedObjects().filter((o) => o.fill),
     first = picked[0];
+  if (pieces.length)
+    return (
+      <>
+        <div className="easy-head">
+          <IconButton label="Let go of it" onClick={() => select([])}>
+            <ChevronLeft size={20} />
+          </IconButton>
+          <b>{piecesName(pieces)}</b>
+          <IconButton label="Copy it" onClick={duplicateSelected}>
+            <Copy size={18} />
+          </IconButton>
+          <IconButton label="Delete it" onClick={deleteSelected}>
+            <Trash2 size={18} />
+          </IconButton>
+        </div>
+        <ReachChoice />
+        <PieceColor />
+        <p>Drag it to move it.</p>
+      </>
+    );
+  if (hasPieces(doc))
+    return (
+      <>
+        <p>Tap a letter or any other part to recolour or move it.</p>
+        <ReachChoice />
+        <button className="btn primary big" disabled={!ready} onClick={next}>
+          Finish it
+        </button>
+      </>
+    );
   if (first)
     return (
       <>

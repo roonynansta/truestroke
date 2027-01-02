@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { accessible, button, download, expect, SAMPLE, SHINY, test } from './kit';
+import { accessible, button, CARD, download, drag, expect, letterL, SAMPLE, SHINY, test } from './kit';
 
 const OUT = 'test-results/look';
 /** A usual phone, and a small old one. */
@@ -98,5 +98,45 @@ test.describe('easy view, shiny logo', () => {
     const file = await download(page, () => button(page, 'Save picture').tap());
     // Width of a PNG: a 240 pixel icon is saved at over 2,000.
     expect(readFileSync(file.path).readUInt32BE(16)).toBeGreaterThan(1900);
+  });
+});
+
+test.describe('easy view, title card', () => {
+  test.use({ viewport: { width: 360, height: 712 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, easy: true });
+  test('picks a letter and its word, recolours it and moves it', async ({ page }) => {
+    const shot = async (s: string) => {
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${OUT}/easy-card-${s}.png` });
+    };
+    await page.goto('./');
+    await page.locator('#photo-input').setInputFiles(CARD());
+    await expect(button(page, 'Colour it')).toBeEnabled({ timeout: 60_000 });
+    await shot('1-clean');
+    await button(page, 'Colour it').tap();
+    await expect(page.getByText(/Tap a letter or any other part/)).toBeVisible({ timeout: 60_000 });
+    await shot('2-colour');
+    await accessible(page);
+    const at = await letterL(page),
+      b = (await page.getByTestId('canvas').boundingBox())!;
+    await page.touchscreen.tap(b.x + at[0] * b.width, b.y + at[1] * b.height);
+    await expect(page.getByText('One letter')).toBeVisible();
+    await shot('3-letter');
+    await accessible(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByText('Word', { exact: true }).tap();
+    await expect(page.getByText('One word')).toBeVisible();
+    await button(page, 'Colour #2f7dff').tap();
+    await expect(button(page, 'Undo: Change colour')).toBeEnabled();
+    await shot('4-blue');
+    await page.getByText('Letter', { exact: true }).tap();
+    // The sheet may have grown, and the picture with it moved.
+    await drag(page, [at, [at[0], at[1] - 0.08]]);
+    await expect(button(page, 'Undo: Move')).toBeEnabled();
+    await shot('5-moved');
+    await button(page, 'Let go of it').tap();
+    await button(page, 'Finish it').tap();
+    await shot('6-finish');
+    const file = await download(page, () => button(page, 'Save picture').tap());
+    expect(file.name).toBe('card.png');
   });
 });
