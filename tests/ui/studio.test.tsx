@@ -541,7 +541,7 @@ describe('photo workflow', () => {
       scanned = lines().map((o) => o.color);
     expect(new Set(scanned).size).toBe(2);
     // One pen at a time.
-    const byPen = screen.getByRole('button', { name: /^Select every blue line/ });
+    const byPen = screen.getByRole('button', { name: /^All blue \d+$/ });
     act(() => {
       fireEvent.click(byPen);
     });

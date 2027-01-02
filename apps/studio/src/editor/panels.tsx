@@ -940,15 +940,9 @@ function SelectSection() {
       {colors.size > 1 && (
         <div className="same-color" role="group" aria-label="Select by colour">
           {list.map(([color, n]) => (
-            <button
-              key={color}
-              type="button"
-              onClick={() => selectAll(color)}
-              aria-label={`Select every ${colorName(color).toLowerCase()} ${hasPieces(doc) ? 'shape' : 'line'}, ${n}`}
-            >
+            <button key={color} type="button" onClick={() => selectAll(color)}>
               <i style={{ background: color }} />
-              <span>All {colorName(color).toLowerCase()}</span>
-              <small>{n}</small>
+              <span>All {colorName(color).toLowerCase()}</span> <small>{n}</small>
             </button>
           ))}
         </div>

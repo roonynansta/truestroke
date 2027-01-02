@@ -209,6 +209,8 @@ function finishedArt(photo: Raster, ground: Rgb, cutOut: boolean): boolean {
       if (Math.max(data[p]!, data[p + 1]!, data[p + 2]!) - Math.min(data[p]!, data[p + 1]!, data[p + 2]!) > 60) strong++;
     }
   if (art < w * h * 0.004 || smooth < art * 0.4) return false;
+  // Black ink on clean white paper can be as even and as wide. Without any colour it is taken for a drawing.
+  if (!cutOut && light(ground) > 170 && strong < art * 0.03) return false;
   const certain = cutOut || evenRim(src, ground, 4) > 0.97 || (strong > art * 0.1 && evenRim(src, ground, 10) > 0.9);
   return certain && solidShare(photo, ground) > 0.5;
 }

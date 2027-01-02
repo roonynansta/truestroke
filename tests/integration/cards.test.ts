@@ -1,4 +1,5 @@
-import { createCanvas } from '@napi-rs/canvas';
+import { readdirSync } from 'node:fs';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import type { VectorObject } from '@truestroke/core';
 import {
@@ -72,6 +73,16 @@ describe('title cards', () => {
     expect(groups(found.objects, 'line')).toBe(4);
   });
 
+  it('takes none of the samples for a finished picture', async () => {
+    for (const f of readdirSync('apps/studio/public/samples').filter((n) => !n.includes('thumb'))) {
+      const im = await loadImage(`apps/studio/public/samples/${f}`),
+        g = createCanvas(im.width, im.height).getContext('2d');
+      g.drawImage(im, 0, 0);
+      const src = { width: im.width, height: im.height, data: new Uint8ClampedArray(g.getImageData(0, 0, im.width, im.height).data) };
+      expect(lookAtArt(src, detectPaper(src)?.quad ?? null).solid, f).toBe(false);
+      expect(lookAtArt(src).solid, f).toBe(false);
+    }
+  });
   it('still takes drawings on paper for drawings', () => {
     for (const d of DRAWINGS) {
       const { image } = renderDrawing(d, 700),

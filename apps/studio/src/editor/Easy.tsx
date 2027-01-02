@@ -283,7 +283,7 @@ function ColourSheet({ next, ready }: { next: () => void; ready: boolean }) {
   if (pieces.length)
     return (
       <>
-        <div className="easy-head">
+        <div className="easy-head pieces">
           <IconButton label="Let go of it" onClick={() => select([])}>
             <ChevronLeft size={20} />
           </IconButton>

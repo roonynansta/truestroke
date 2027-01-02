@@ -380,27 +380,31 @@ function drawSelection(ctx: Ctx, v: Viewport, dpr: number, c: Colors, overlay: O
     ctx.globalAlpha = 1;
     // On a coloured picture the mark has to show on every colour: white with a dark rim.
     const bold = s.tool === 'fill';
-    for (const o of chosen.slice(0, 1500)) {
-      const line = new Path2D();
-      if (o.kind === 'shape') line.addPath(shapeOf(o).path);
-      else
-        for (const p of o.paths) {
-          const f = flatOf(p);
-          line.moveTo(f[0]!, f[1]!);
-          for (let i = 3; i < f.length; i += 3) line.lineTo(f[i]!, f[i + 1]!);
-          if (p.closed) line.closePath();
-        }
-      for (const [color, width] of bold
-        ? ([
+    const marks: readonly (readonly [string, number])[] = bold
+        ? [
             ['#10131a', 6],
             ['#ffffff', 3],
-          ] as const)
-        : ([[c.accentInk, 1.5]] as const)) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width / v.zoom;
-        ctx.stroke(line);
-      }
+          ]
+        : [[c.accentInk, 1.5]],
+      some = chosen.slice(0, 1500).map((o) => {
+        const line = new Path2D();
+        if (o.kind === 'shape') line.addPath(shapeOf(o).path);
+        else
+          for (const p of o.paths) {
+            const f = flatOf(p);
+            line.moveTo(f[0]!, f[1]!);
+            for (let i = 3; i < f.length; i += 3) line.lineTo(f[i]!, f[i + 1]!);
+            if (p.closed) line.closePath();
+          }
+        return line;
+      });
+    // One colour after the other, so that the mark runs around all shapes of a letter and not through it.
+    for (const [color, width] of marks) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width / v.zoom;
+      for (const line of some) ctx.stroke(line);
     }
+    if (bold && pickedPieces().length) for (const o of chosen) drawObject(ctx, o);
     ctx.restore();
   }
   ctx.lineWidth = 1;

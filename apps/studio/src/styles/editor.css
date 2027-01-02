@@ -1586,6 +1586,10 @@ button.save-state:hover {
   text-align: center;
   margin: -8px -8px -4px;
 }
+.easy-head.pieces {
+  grid-template-columns: 44px 1fr 44px 44px;
+  padding-left: 0;
+}
 .easy-head .icon-btn {
   width: 44px;
   height: 44px;

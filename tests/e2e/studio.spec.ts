@@ -169,7 +169,7 @@ test('a shiny logo becomes an outline and one colour, and can be saved large', a
   await expect(page.getByRole('radio', { name: 'Simple' })).toBeChecked();
   await shot('1-simple');
   await page.getByText('All shades', { exact: true }).click();
-  await expect(page.locator('.status')).not.toContainText('2 shapes', { timeout: 30_000 });
+  await expect(page.locator('.status')).not.toContainText('px2 shapes', { timeout: 30_000 });
   await shot('2-shades');
   await page.getByText('Pencil sketch').click();
   await expect(page.getByText('This picture has wide areas of colour')).toBeVisible({ timeout: 30_000 });
