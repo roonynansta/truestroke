@@ -24,9 +24,9 @@ To do the same in a copy of this repository, choose **Settings > Pages > Source:
 
 ## Vercel
 
-Some internet providers do not reach GitHub Pages, so a second copy is at [truestroke-five.vercel.app](https://truestroke-five.vercel.app/). It is a finished build put there by hand, so it does not change by itself: after a new version, run `npm run build` and drop the folder `apps/studio/dist` onto the project's page on Vercel.
+Some internet providers do not reach GitHub Pages, so a second copy is at [truestroke-five.vercel.app](https://truestroke-five.vercel.app/). The same workflow sends every new version of `main` there too, with an access token kept in the repository secret `VERCEL_TOKEN`. Without that secret the step is skipped.
 
-To have your own copy updated after every push, import the repository on Vercel instead. `vercel.json` holds the settings.
+For your own copy, import the repository on Vercel. `vercel.json` holds the settings.
 
 ## Trying the build on your computer
 

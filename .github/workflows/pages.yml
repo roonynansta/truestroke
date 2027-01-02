@@ -23,8 +23,45 @@ jobs:
         with: { path: apps/studio/dist }
       - id: d
         uses: actions/deploy-pages@v4
-  try:
+  # Sends the same build to Vercel. It needs a Vercel access token in the secret VERCEL_TOKEN and does nothing without one.
+  # The project's own code and packages never run in this job, so they never get near the token.
+  vercel:
     needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read }
+    env:
+      VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}'
+      VERCEL_ORG_ID: team_hTwlhVJqL28o78dJF60nv1eM
+      VERCEL_PROJECT_ID: prj_q4Ps0eYnJNY00ca1fEDN43E14n3l
+      VERCEL_TELEMETRY_DISABLED: 1
+    steps:
+      - id: key
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Vercel was not updated: the secret VERCEL_TOKEN is not set."; fi
+      - if: steps.key.outputs.there
+        uses: actions/download-artifact@v4
+        with: { name: github-pages, path: site }
+      - if: steps.key.outputs.there
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.key.outputs.there
+        run: |
+          mkdir -p .vercel/output/static
+          tar -xf site/artifact.tar -C .vercel/output/static
+          echo '{ "version": 3 }' > .vercel/output/config.json
+          npx --yes vercel@69.12.0 deploy --prebuilt --prod --yes
+      - if: steps.key.outputs.there
+        name: Check that the new version is the one being served
+        run: |
+          for n in 1 2 3 4 5 6; do
+            curl -sf https://truestroke-five.vercel.app/sw.js | cmp - .vercel/output/static/sw.js && exit 0
+            sleep 10
+          done
+          exit 1
+  try:
+    needs: [deploy, vercel]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read }
